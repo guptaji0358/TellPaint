@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "astroforge-rea": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "d:/Apps/MyApps/Pendiing/projects/AstroForge/.astroforge/rea-mcp",
+        "rea-mcp"
+      ],
+      "env": {
+        "REA_DOCS_DIR": "d:/Apps/MyApps/Pendiing/projects/AstroForge/AstroForge-REA",
+        "REA_DATA_DIR": "d:/Apps/MyApps/Pendiing/projects/AstroForge/.astroforge"
+      }
+    }
+  }
+}
