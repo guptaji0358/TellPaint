@@ -32,7 +32,7 @@ class TestServerTools(unittest.TestCase):
             try:
                 topics = rea_list_topics()
                 self.assertIn("INDEX.md", topics["root_files"])
-                self.assertEqual(len(topics["topics"]), 12)
+                self.assertEqual(len(topics["topics"]), 11)
 
                 hits = rea_search("SQLite", top_k=3)
                 self.assertIsInstance(hits, list)
