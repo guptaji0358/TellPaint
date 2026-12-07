@@ -1,0 +1,484 @@
+# Remote GPU integration (Task 05, hardened in Tasks 06 and 09; preflight added in Task 08)
+
+**Task 09 changed the retry and authorization rules and Task 10 added run identity: sections 14 and 16 are authoritative where older sections (including the Task 06 notes) differ. For the first preflight, follow section 15. For the model weights dataset, follow section 17.**
+
+Date: 2026-12-06. **Status: implemented and mock/loopback-tested. NOT tested against a real Kaggle account or a real GPU.**
+`flux2-klein-4b` stays `validated=False`; `remote-gpu` is `validated=False` too. Nothing committed, `AstroForge-REA/` untouched.
+`linker.md` was looked for and does not exist in the repository.
+
+## 1. Provider choice
+| Candidate | Programmatic job API | Free GPU | Verdict |
+|---|---|---|---|
+| **Kaggle Notebooks** | Official `kaggle` CLI: `kernels push/status/output`, `datasets create` | Yes, weekly quota, no payment method needed | **Chosen** (batch only) |
+| Google Colab (free) | None official; automating the browser UI is against its terms | Yes, no guarantees | Rejected for automation |
+| HF Spaces ZeroGPU | Hosting needs a paid PRO plan | Quota-limited | Rejected |
+| Modal / Lightning etc. | Good APIs | Credit-based, can bill after credits | Rejected: "no mandatory billing" cannot be guaranteed |
+
+Kaggle figures below come from third-party pages (no official page was read) and Kaggle changes them: roughly **30 GPU hours per week**,
+a **per-session cap around 9-12 h**, about **20 GB** of saved output, **phone verification** required for GPU and internet. Your account page is
+authoritative. GPU availability is **not guaranteed** (queues, quota exhaustion). Nothing here is unlimited.
+
+## 2. Architecture (smallest change)
+```
+Client -> C++ Engine (unchanged) -> Python worker (JSON lines, unchanged) -> RemoteGpuBackend -> RemoteProvider -> Kaggle
+                                                                                     \-> LoopbackProvider (local test runner)
+```
+- Engine, protocol and clients are unchanged. A request opts in with `params.backend = "remote-gpu"` (plus `allow_unvalidated: true`).
+  `kind="remote"` backends are never auto-selected and never a silent fallback; failures are reported, not retried elsewhere, never routed to paid compute.
+- `worker/astroforge_worker/remote/`: `provider.py` (interface + states), `config.py`, `bundle.py` (job bundle + sha256 manifest),
+  `session.py` (provider-independent lifecycle), `runner.py` (runs ON the remote host, same registry/`run_job` as local), `trainers.py`,
+  `training.py`, `providers/{kaggle,loopback}.py`. Backend: `backends/remote_gpu.py`. Only `registry.py`, `jobs.py`, `backend.py` (new optional `workspace`) and `errors.py` were touched.
+- Adding a provider = implement `RemoteProvider` (`check/submit/status/fetch/cancel`) and register it in `providers/__init__.py`.
+
+## 3. Data transfer
+Out: `job.json` (op, params, prompt), input PNGs (image/mask), `manifest.json` (sha256). The bundle refuses `.safetensors/.ckpt/.pt/.onnx/...` and is capped at 200 MB.
+Kaggle also receives this worker package's source so the remote can run it (private dataset; prompts/input images are uploaded there too). **Weights are never uploaded or downloaded by AstroForge**: you create your own private
+Kaggle dataset with the FLUX snapshot once and name it in `ASTROFORGE_KAGGLE_WEIGHTS_DATASET`.
+Back: `result.json`, `artifacts/*.png` (or `checkpoints/*`), `status.json`, `error.json`, `manifest.json`; verified by checksum before use.
+
+## 4. Progress, errors, interruption
+- Kaggle is batch: **no live step progress**. Progress events are coarse stages (`1/4` submitted, `2/4` running, `3/4` fetching, `4/4` done). Providers that can report steps (loopback) forward them.
+- Error codes (same `{code,message,hint}` shape): `backend_unavailable` (not configured, no credentials, quota/GPU unavailable; exit 1), `remote_interrupted`, `remote_failed` (carries the remote `error.json`), `remote_timeout`, `cancelled`.
+- Every submitted job is recorded under `<workspace>/.astroforge/remote/<fingerprint>.json`. If the connection drops, polling gives up after `max_poll_failures`, or the wait times out,
+  **re-running the identical request re-attaches** to the same remote job (or reuses already-fetched outputs) instead of spending quota again. If the provider lost the job, it is **not** resubmitted (section 14).
+- Cancel: Kaggle's CLI has no documented cancel command; AstroForge reports that and the run must be stopped in the Kaggle UI. Loopback cancels.
+- Credentials: never in config or bundles; config files containing keys named token/secret/password/key are rejected; provider output is redacted before it reaches errors or logs.
+
+## 5. Setup (Kaggle) — requires your action
+1. Create/sign in to a Kaggle account, **verify your phone** (needed for GPU/internet). No payment method is needed or should be added.
+2. `pip install kaggle`; create an API token (kaggle.com/settings) and either `$env:KAGGLE_API_TOKEN="..."`, `~/.kaggle/access_token`, or `kaggle auth login` (OAuth; `doctor` accepts any file in `~/.kaggle`, so a wrong guess only shows up at the first CLI call as an auth error, before any GPU use). Never commit it.
+3. Prepare and upload your FLUX.2 klein snapshot as a **private** Kaggle dataset (section 17; your own approved download).
+4. Configure (PowerShell, or a JSON file at `ASTROFORGE_REMOTE_CONFIG` with the same field names and no secrets):
+```powershell
+$env:ASTROFORGE_REMOTE_PROVIDER = "kaggle"
+$env:ASTROFORGE_KAGGLE_USERNAME = "<your-kaggle-username>"
+$env:ASTROFORGE_KAGGLE_WEIGHTS_DATASET = "<you>/<flux-weights-dataset>"
+cd worker; python -m astroforge_worker.remote doctor      # run from worker/; shows readiness + capabilities, no quota used
+```
+5. Offline dependencies: build the wheel dataset (section 12) and set `ASTROFORGE_KAGGLE_WHEELS_DATASET=<you>/<slug>`; `doctor` now reports not-ready without it (unless internet is enabled).
+6. Every new GPU run needs a one-time authorization (section 14). Request: `{"op":"image.generate","params":{"prompt":"...","backend":"remote-gpu","allow_unvalidated":true}}` through the Engine as usual. Diffusers etc. come from the offline wheels dataset (section 12); **untested on real Kaggle**.
+Other variables: `ASTROFORGE_KAGGLE_ENABLE_INTERNET`, `ASTROFORGE_KAGGLE_TIMEOUT_S`, `ASTROFORGE_REMOTE_POLL_S`, `ASTROFORGE_REMOTE_MAX_WAIT_S`, `ASTROFORGE_REMOTE_STATE_DIR`, `ASTROFORGE_REMOTE_BACKEND` (default `flux2-klein-4b`), `ASTROFORGE_KAGGLE_ACCELERATOR`, `ASTROFORGE_CHECKPOINT_DIR`.
+`ASTROFORGE_REMOTE_PROVIDER=loopback` runs the real runner in a local subprocess (no GPU) for development.
+
+## 6. Training (foundation only)
+Training is a separate workload (`kind="training"`) gated on `capabilities.training`. Provided: `TrainingSpec`, submission through the same lifecycle, checkpoint download with checksum
+verification into `ASTROFORGE_CHECKPOINT_DIR` (default `~/.astroforge/checkpoints`, refused inside the source tree), small-checkpoint resume. **No real trainer exists**: only `noop-test`
+(no model). Large checkpoints/datasets would need provider datasets, which is not implemented. The Kaggle provider *declares* training capability because the platform runs arbitrary GPU scripts,
+but no training has been run there. Session caps mean long trainings need checkpoint + resume, which is why that contract exists.
+
+## 7. Cost
+₹0 by design: no paid API, instance or subscription is referenced; Kaggle needs no billing details. Free quota can run out, GPUs may be unavailable, and Kaggle's terms/limits can change.
+AstroForge will fail with `backend_unavailable` rather than switch provider or spend money.
+
+## 8. Verification (what was actually run; Task 06, 2026-12-06)
+| Item | Result |
+|---|---|
+| Worker tests | **96 passed** (85 before Task 06 + 11 new hardening tests) |
+| Engine e2e (`tests/test_e2e_engine.py`) | **6 passed** (after the `stdin=DEVNULL` fix) |
+| Engine -> worker -> loopback runner -> artifacts | works: `progress` x4 then `result`, exit 0 (procedural remote backend, no GPU) |
+| Engine with remote unconfigured | `backend_unavailable`, exit 1, hint names the missing config |
+| Mocked providers / fake `kaggle` CLI | success, live progress, idempotent reuse, quota/auth, drop + re-attach, job gone + resubmit, remote failure, timeout, cancel, corrupt download, metadata, no secret leakage |
+| **Real Kaggle / real GPU / real weights** | **NOT tested. No Kaggle job was started, no weights downloaded.** |
+
+## 9. Task 06 findings and fixes
+Checked against the official Kaggle CLI docs (github.com/kaggle/kaggle-cli, retrieved via Context7, 2026-12-06):
+| Assumption | Official docs | Result |
+|---|---|---|
+| `kernels push -p DIR -t SECONDS` | documented (`-t` = max run time, bounded by Kaggle's maximum) | OK |
+| metadata `enable_gpu`, `enable_internet`, `is_private`, `machine_shape`, `dataset_sources` ("user/slug"), `kernel_type: script`, `code_file` | all documented; `machine_shape` e.g. `NvidiaTeslaT4`; `enable_internet` defaults to true if omitted, we always set it | OK |
+| `datasets create -p DIR -r zip -q` | documented; datasets are private unless `--public`; `-t` stops CSV conversion | OK, `-t` added |
+| `kernels output K -p DIR -o -q` | documented; downloads all output pages by default | OK |
+| `kernels status K` | documented, but the output line format is **not specified** | parser now reads only the status token (`KernelWorkerStatus.X`); it used to substring-match the whole line, so a username like `errorman` would be read as FAILED |
+| `kaggle auth login`, `KAGGLE_API_TOKEN`, `~/.kaggle/access_token`, legacy `kaggle.json` | documented | `check()` only knew two of them; now accepts any file in `~/.kaggle` |
+| cancel | no `kernels cancel` in the docs | unchanged: reported honestly, stop in the web UI |
+| dataset ready before use | `datasets status` documented ("is creation complete") | **was missing**; submit now polls it (default max 900 s) before `kernels push` |
+| dataset mount path | not specified by the CLI docs; the Kaggle image layout and zip extraction nesting can vary | **fixed assumption**: the kernel script now locates the job dataset by the `key` inside `bundle/job.json` and the weights by `model_index.json`, instead of a fixed `/kaggle/input/<slug>/<slug>` path. Still needs one real run to confirm |
+
+Issues corrected:
+1. Status parsing false positives (above).
+2. A failed runner behind a "complete" kernel (script exits 0 once `status.json` exists) was reported as a generic integrity error; `session.py` now reads `status.json` and surfaces the structured `error.json`.
+3. 404 on submit (e.g. wrong weights dataset) raised `JobGone` outside any handler; now a clear `backend_unavailable` ("could not find a resource"). 404 still means JobGone for status/output.
+4. Retry after a half-finished submit: `datasets create` failed forever with "already exists" (now `datasets version`), and a kernel already pushed but unrecorded could be pushed twice (now re-attached when queued/running).
+5. Error classification used bare substrings (`429`, `403`); now word-bounded.
+6. The Kaggle CLI subprocess now has `stdin=DEVNULL` (same hang class as the loopback bug).
+7. Redaction also covers `~/.kaggle/kaggle.json` values; remote `error.json` text is redacted before it reaches errors.
+8. Training checkpoint install trusted remote-supplied paths (`checkpoints/../../x`); now only manifest-listed files strictly under `checkpoints/` are installed, checksum checked.
+9. `ASTROFORGE_KAGGLE_ENABLE_INTERNET`/`TIMEOUT_S` were documented but not wired; `ASTROFORGE_REMOTE_BACKEND=remote-gpu` (recursion) is rejected.
+
+Confirmed OK (no change): bundle checksum manifest verified before use and again on reuse; identical request re-attaches (`submitted`) or reuses fetched outputs (`fetched`, manifest re-verified); `remote` backends are never auto-selected, a failure raises one error (`jobs.run_job` selects once, no retry loop) and the only provider code paths are `kaggle` (free, no billing) and `loopback` (local); config files with secret-named keys are rejected; the bundle refuses weight-file suffixes.
+
+## 10. Remaining requirements for the first real Kaggle GPU inference test
+All need your action or approval; none has been done. Run the preflight (section 13) before this; the current blocker list is in section 13.
+1. Your explicit go-ahead to start a real job (uses free weekly GPU quota).
+2. Kaggle account with phone verification; `pip install kaggle`; auth via token or `kaggle auth login`.
+3. Your own approved download of the FLUX.2 klein snapshot, prepared and uploaded as a **private** Kaggle dataset (section 17; AstroForge never downloads/uploads weights).
+4. `ASTROFORGE_KAGGLE_USERNAME`, `ASTROFORGE_KAGGLE_WEIGHTS_DATASET`, `ASTROFORGE_REMOTE_PROVIDER=kaggle`; `python -m astroforge_worker.remote doctor` must report ready.
+5. Dependencies (Task 07): implemented as an offline wheels dataset, see section 12; the first real run must still confirm it. Internet stays off; enabling it has no pip step.
+6. First run: one small `image.generate` (e.g. 512x512) with `backend: "remote-gpu"`, `allow_unvalidated: true`; then inspect the Kaggle run page/log once to confirm mount layout, status text and output paths.
+7. Still unverified until then: status line format, `kernels output` layout (`out/`), dataset processing time, cancel via UI, GPU queue time.
+
+## 11. Known limits
+No cancel on Kaggle; no live progress; offline wheel install implemented (Task 07) but untested on real Kaggle; only `image.generate` is routable remotely; no real trainer; `remote-gpu` and `flux2-klein-4b` stay `validated=False`; training is not supported.
+
+## 12. Offline GPU dependencies (Task 07, 2026-12-06)
+Status: implemented and tested with synthetic wheels plus one real resolve/download/verify of PyPI wheels on the dev machine. **No Kaggle job, no weights, no GPU.** Compatibility details: `docs/DEPENDENCY_COMPATIBILITY.md`.
+
+**Design.** `worker/astroforge_worker/remote/deps/`: `flux2_klein.manifest.json` (target Python/ABI/platforms, `provided` = torch, requirements, and a **locked** list of 44 wheels with sha256),
+`core.py` (wheel validation, closure check), `prepare.py` (lock/prepare/simulate/dataset), `kernel_setup.py` (runs on Kaggle, stdlib only), `__main__.py` (CLI).
+The wheels are a **separate, user-owned private Kaggle dataset** (not the per-job dataset, no weights); the per-job dataset only carries the worker source, which now includes the manifest and `kernel_setup.py`.
+torch is **not** bundled (Kaggle provides it; version/CUDA/arch are checked at kernel start). The kernel runs `pip install --no-index --no-deps --target /kaggle/working/af_site` (never the system site-packages) and puts that dir first on `PYTHONPATH` for the runner.
+
+**Safeguards.** Wheel names must match METADATA and WHEEL tags; tags must fit the target (cp313 manylinux x86_64, `py3-none-any`, or abi3 not newer than the target); zip-slip paths, corrupt zips, oversize (450 MB/wheel, 1.5 GB total) and weight-like members (`.safetensors/.ckpt/.pt/.pth/.onnx/.gguf`) are rejected;
+`pip download` runs `--require-hashes --no-deps --only-binary=:all:`; extra/unlisted wheels fail verification; the dataset directory holds only wheels + manifest + metadata and is private by default. Credentials are never written anywhere.
+
+**Failure messages (kernel, written to `error.json`, surfaced as `remote_failed`):** no wheel dataset attached; wheel missing/invalid/checksum mismatch; wheelhouse built for a different Python ABI; torch absent or too old; offline pip failure; post-install import failure; no CUDA / torch has no kernels for the GPU architecture.
+Host side: `doctor` says `kaggle_wheels_dataset not configured` before any quota is used.
+
+### Exact manual steps (all on your machine, nothing here starts a job)
+```powershell
+cd D:\Apps\MyApps\Pendiing\projects\AstroForge\astroforge-app\worker
+python -m venv $env:TEMP\af-tools; & $env:TEMP\af-tools\Scripts\pip install packaging kaggle   # isolated tool env, not global
+$py = "$env:TEMP\af-tools\Scripts\python.exe"
+# 1. (optional) review/refresh the pins; metadata only, downloads nothing
+& $py -m astroforge_worker.remote.deps lock
+# 2. download + verify the locked wheels for the Kaggle target (~62 MB, PyPI only; no weights)
+& $py -m astroforge_worker.remote.deps prepare $env:TEMP\af-wheels
+& $py -m astroforge_worker.remote.deps verify $env:TEMP\af-wheels
+& $py -m astroforge_worker.remote.deps simulate $env:TEMP\af-wheels      # pip --no-index dry run for the Kaggle tags
+# 3. build the upload folder (private dataset), then upload it yourself
+& $py -m astroforge_worker.remote.deps dataset $env:TEMP\af-wheels $env:TEMP\af-wheels-ds --owner <your-kaggle-username> --slug af-flux2-wheels
+& $env:TEMP\af-tools\Scripts\kaggle datasets create -p $env:TEMP\af-wheels-ds -t -q    # private unless --public; needs your approval/credentials
+$env:ASTROFORGE_KAGGLE_WHEELS_DATASET = "<your-kaggle-username>/af-flux2-wheels"
+```
+Step 1 (`lock`) rewrites the manifest with newer versions; skip it to use the reviewed pins. For the preflight, continue with section 15. (`doctor` is the check for inference: it also needs `ASTROFORGE_REMOTE_PROVIDER=kaggle` and a weights dataset.)
+Before the first real run, confirm the kernel image's Python with the preflight (section 13).
+If it is not 3.13, edit `target.python`/`abi` in the manifest, then repeat steps 1-3 (a new dataset version). Updating pins = `lock`, review the diff, `prepare` into a new empty folder.
+
+## 13. Kaggle GPU environment preflight (Task 08, 2026-12-07)
+**Status: implemented and tested locally with the Kaggle CLI faked. NOT run on Kaggle. No quota used, nothing uploaded, no weights downloaded.**
+
+### Files
+`remote/preflight.py` (kernel side, writes the report), `remote/preflight_probes.py` (child-process checks), `remote/preflight_cli.py` (host),
+`providers/kaggle.py` (`check_preflight`, `submit_preflight`; shares the dataset upload with job submission), `worker/tests/test_remote_preflight.py`.
+`scripts/check_flux2_env.py` remains the tool for a machine you control; the preflight is for a Kaggle kernel.
+
+### Run it
+Use the revised procedure in section 15. `submit` uploads this worker's source as a private dataset `<you>/af-preflight` and pushes a private GPU script kernel of the same name; internet is forced off and the session is capped at 900 s. There is no CLI cancel.
+
+### Report (`preflight.json`)
+`result` (`pass`/`blocked`/`incomplete`), `thresholds`, `assumptions`, `timed_out`, `stopped_during`, `blockers`, `checks[] {id, status PASS|FAIL|WARN|SKIP, required, basis, detail}`, `hardware`, `dependencies`, `imports`, `model`,
+`snapshots_found`, `protocol`, `run_id`, `duration_s`, `inference_run: false`, `weights_loaded: false`.
+
+| Check | What it proves |
+|---|---|
+| `python`, `torch`, `cuda` | interpreter/ABI, torch version, torch CUDA build and availability |
+| `gpu`, `vram`, `gpu_arch` | model and count (nvidia-smi too), total/free VRAM of device 0 (compared with the configured threshold, default 12 GiB), torch has kernels for the arch |
+| `bf16`, `fp16`, `adapter_dtype` | a 64x64 matrix multiply per dtype, and the dtype the backend would pick (not model inference) |
+| `system_ram` (warning only) | measured RAM against the configured threshold (default 24 GiB, an assumption) |
+| `offline_install` | checksums, `pip --no-index` install into `/tmp/af_site`, package imports |
+| `worker_imports`, `flux2_pipeline_import` | torch, numpy, PIL, cv2, diffusers and `Flux2KleinPipeline` import with the offline directory first |
+| `model_discovery`, `flux2_available` | backend finds a complete snapshot; reads JSON and file sizes only |
+| `weights_manifest`, `weights_files_present`, `weights_integrity`, `weights_unexpected_files`, `weights_adapter_compatibility` | the attached dataset is exactly the pinned revision; every file is hashed (section 17). Only when a model folder is attached |
+| `worker_protocol` | real worker answers `capabilities` and shuts down cleanly |
+
+If `offline_install` fails, the import, model and protocol checks are `SKIP` and count as blockers. `pass` does **not** change `validated`, and does not prove inference fits in VRAM or RAM.
+
+### Compatibility findings (documented or read from source; none measured on Kaggle)
+| Item | Finding | Source |
+|---|---|---|
+| Python | 3.13, implied by `python3.13` paths; matches the wheel target `cp313` | Kaggle/docker-python `Dockerfile.tmpl`, read 2026-12-07 |
+| Base image | Colab GPU runtime, tag `release-colab-external-images_20261027-060057_RC00` on `main` | same; the live kernel may use a different image |
+| PyTorch / CUDA | **not stated** in the Kaggle files; unknown until the preflight runs | same |
+| OpenCV (worker needs `cv2`, not bundled) | image requirements hold `opencv-python-headless<5` | `kaggle_requirements.txt` |
+| GPU / VRAM | T4 requested (`NvidiaTeslaT4`); actual model, count and VRAM unknown | config |
+| bf16 on T4 | expected emulated bf16, so the adapter picks `bfloat16` (corrects the Task 07 fp16 assumption) | PyTorch `main` `torch/cuda/__init__.py` |
+
+### Local verification (2026-12-07, Windows dev machine, no GPU)
+135 worker tests passed (127 before + 8 new); 6 Engine e2e tests passed. The new tests run the real model-discovery and worker-protocol probes against a tiny fake snapshot,
+and execute the generated kernel script locally (no wheels attached, giving a structured `blocked` report). The offline install of the real Linux wheels was **not** run.
+
+### Offline dependency installation result
+**No result yet**: it can only be produced on Kaggle. The latest evidence is Task 07's dev-machine download/verify/simulate of the 44 locked wheels (section 12).
+
+### Remaining blockers for the first inference test
+On this machine (checked 2026-12-07):
+1. `kaggle` CLI not found on PATH.
+2. No Kaggle credentials (`~/.kaggle` has no files, no `KAGGLE_*` variables).
+3. No `ASTROFORGE_*` configuration: username, wheel dataset, weights dataset.
+
+Needing you:
+4. Kaggle account with phone verification (state unknown).
+5. Build and upload the private wheel dataset (section 12).
+6. Approve the FLUX.2 klein download yourself and upload it as a private weights dataset.
+7. Approve and run the preflight; its report must say `pass`.
+8. Separately approve the first inference run (section 10).
+
+Unknown until the preflight or first run: Kaggle Python/torch/CUDA, GPU and free VRAM, system RAM, wheel install and `Flux2KleinPipeline` import, mount layout and CLI status text;
+after that, still unknown: whether the pipeline fits in memory and how emulated bf16 behaves.
+Also note: the existing **job** kernel installs into `/kaggle/working/af_site`, so installed packages are likely saved and downloaded with the job output (not changed here).
+
+## 14. Safety rules (Task 09, 2026-12-07)
+Tested with a fake `kaggle` CLI only. Nothing was sent to Kaggle.
+
+**Authorization.** Every new GPU run (inference or training) needs a one-time authorization that only the user creates. Without it the request fails with `authorization_required`, nothing is uploaded, and the error hint holds the exact command:
+```powershell
+python -m astroforge_worker.remote authorize <key> --state-dir "<dir>" --approve-gpu-quota
+```
+Run it from `worker/`, then re-run the identical request. The authorization covers one submission of that exact request, expires after 60 minutes, and is spent even if the submission then fails. Request parameters cannot create it. Re-attaching and reusing fetched outputs need none. For the preflight, the typed `--approve-gpu-quota` flag on `preflight submit` is the authorization. Loopback uses no GPU and needs none.
+
+**Fail-closed states.** The job record is written as `submitting` *before* the upload. No new run is submitted when:
+
+| Situation | Result |
+|---|---|
+| Kaggle status is unrecognised (before submitting, or repeatedly while waiting) | `reconciliation_required` |
+| `kernels push` timed out, was interrupted, or failed ambiguously | `reconciliation_required` |
+| Recorded job no longer found; run cancelled; record unreadable; lock file left behind | `reconciliation_required` |
+| Status is queued, running or cancel-requested | re-attach |
+| Provider refused (auth, quota) or upload failed before the push | no block, but a new authorization is needed |
+| Confirmed failed run | a new run only with a new authorization |
+
+The Engine is unchanged, so `authorization_required` and `reconciliation_required` exit with code 2.
+
+**Manual reconciliation.** First open the kernel on Kaggle and confirm that nothing is queued or running. Then:
+```powershell
+python -m astroforge_worker.remote reconcile list --state-dir "<dir>"
+python -m astroforge_worker.remote reconcile clear <key> --state-dir "<dir>" --confirm-no-active-run
+```
+Clearing keeps a `.cleared` copy of the record and authorizes nothing.
+
+**No fallback.** The only providers are `kaggle` and `loopback`. A provider failure raises one error: no other provider, no local backend, no paid service.
+
+**Redaction.** Masks Bearer/Basic headers, Kaggle `KGAT_` tokens, Google OAuth tokens, JWTs, credential-named fields, signed-URL signatures, URL passwords, and every value cached under `~/.kaggle`. Pattern matching cannot guarantee that an unknown token format is caught.
+
+**Measured vs configured.** `basis` in each preflight check says whether it is a measurement or a measurement compared with a threshold. Thresholds default to 12 GiB VRAM and 24 GiB RAM (`ASTROFORGE_PREFLIGHT_MIN_VRAM_GIB`, `ASTROFORGE_PREFLIGHT_MIN_RAM_GIB`); neither has been measured with this model.
+
+**Incomplete runs.** The report is saved as `incomplete` (with `stopped_during`) before each slow step; steps stop being started after a 750 s budget, leaving time to finish inside the 900 s cap. **Whether Kaggle keeps output files of a session it kills is not verified**; if there is no report, read the kernel log.
+
+**Limits of these guards.** They are local files, not a security boundary: another program running as you can write them. A different workspace or state directory has its own records (the live-status check on Kaggle still applies). Kaggle might report the previous run's status just after a new push. Not-found detection relies on CLI error text. The CLI's real status wording is unverified, so a wording this code does not know will block until reconciled or fixed.
+
+## 15. Manual preflight procedure (first real run; revised in Task 11)
+Never run against Kaggle yet. Only step 6 uses GPU quota.
+
+### 15.1 Account
+Your own Kaggle account, **phone verified** (needed for GPU), with remaining weekly GPU quota and Kaggle's terms accepted by you. No payment method. An API token or `kaggle auth login`.
+
+### 15.2 Files
+| File | Role |
+|---|---|
+| `worker/astroforge_worker/remote/deps/flux2_klein.manifest.json` | locked wheel list (44 wheels, sha256); do not edit unless the kernel's Python is not 3.13 |
+| `worker/astroforge_worker/` | uploaded by `submit` as the private dataset `<you>/af-preflight` |
+| `$env:TEMP\af-wheels`, `$env:TEMP\af-wheels-ds` | downloaded wheels and the upload folder you create |
+| `~\.astroforge\remote\preflight.json` | local job record written by `submit` |
+
+### 15.3 Tools and credentials
+```powershell
+cd D:\Apps\MyApps\Pendiing\projects\AstroForge\astroforge-app\worker
+python -m venv $env:TEMP\af-tools
+& $env:TEMP\af-tools\Scripts\pip.exe install packaging kaggle
+& $env:TEMP\af-tools\Scripts\kaggle.exe auth login
+```
+Instead of `auth login` you may set `$env:KAGGLE_API_TOKEN`, or save the token in `~\.kaggle\access_token`. Never put it in the repository or in a remote config file.
+
+### 15.4 Private wheel dataset (downloads about 62 MB from PyPI; no weights)
+Use new, empty folders.
+```powershell
+$py = "$env:TEMP\af-tools\Scripts\python.exe"
+& $py -m astroforge_worker.remote.deps prepare $env:TEMP\af-wheels
+& $py -m astroforge_worker.remote.deps verify $env:TEMP\af-wheels
+& $py -m astroforge_worker.remote.deps simulate $env:TEMP\af-wheels
+& $py -m astroforge_worker.remote.deps dataset $env:TEMP\af-wheels $env:TEMP\af-wheels-ds --owner <you> --slug af-flux2-wheels
+& $env:TEMP\af-tools\Scripts\kaggle.exe datasets create -p $env:TEMP\af-wheels-ds -t -q
+& $env:TEMP\af-tools\Scripts\kaggle.exe datasets status <you>/af-flux2-wheels
+```
+Each command must succeed before the next. Never add `--public`. Continue when the status is `ready`. To replace the contents later: `kaggle datasets version -p <new folder> -m "<note>" -t -q`.
+
+**Weights dataset: not needed to run the preflight.** Without it the result is `blocked` with a single `model_discovery` blocker, provided every other required check passes. `pass` is only possible with your own, separately approved copy of the snapshot, prepared as in section 17 and attached as a private dataset. A hand-made dataset without `astroforge-model-manifest.json` is rejected. The preflight reads every file to hash it; it loads none.
+
+### 15.5 Environment variables
+Set them again in every new terminal, including before `status` and `fetch`.
+```powershell
+$env:ASTROFORGE_KAGGLE_CLI = "$env:TEMP\af-tools\Scripts\kaggle.exe"
+$env:ASTROFORGE_KAGGLE_USERNAME = "<you>"
+$env:ASTROFORGE_KAGGLE_WHEELS_DATASET = "<you>/af-flux2-wheels"
+```
+Optional: `ASTROFORGE_KAGGLE_WEIGHTS_DATASET`, `ASTROFORGE_KAGGLE_ACCELERATOR` (default `NvidiaTeslaT4`), `ASTROFORGE_PREFLIGHT_MIN_VRAM_GIB`, `ASTROFORGE_PREFLIGHT_MIN_RAM_GIB`, `ASTROFORGE_REMOTE_STATE_DIR`. `ASTROFORGE_REMOTE_PROVIDER` is not used by the preflight. If `ASTROFORGE_REMOTE_CONFIG` is set, check its values.
+
+### 15.6 Plan, then submit
+**Plan (no CLI or network call, no quota):**
+```powershell
+python -m astroforge_worker.remote preflight
+```
+Expect exit 0, `ready_to_submit: true`, `enable_internet: false`, `is_private: true`, `max_session_seconds: 900`, your datasets in `dataset_sources`. It does not check that the credentials work or the datasets exist. A warning about the missing weights dataset is expected.
+
+Then check on kaggle.com your quota and that no `af-preflight` session is active.
+
+**Submit (needs your decision; uses GPU quota, one run, capped at 900 s):**
+```powershell
+python -m astroforge_worker.remote preflight submit --approve-gpu-quota
+```
+It uploads and waits for dataset processing (up to 900 s) before the push; do not interrupt it. Success: `started: true`, a `run_id`, and no warning other than the weights one. A warning `not valid dataset sources` means the run **started without that dataset**: stop it in the Kaggle web UI and fix the name.
+
+**Possible block on the very first submit:** `backend_unavailable` with `Cannot access kernel '<you>/af-preflight' (Permission 'kernels.get' was denied)`. Nothing was uploaded or started. The Kaggle CLI raises this for HTTP 401/403; if Kaggle answers that way for a kernel that does not exist yet, AstroForge cannot get past it without a code change. It is deliberately not treated as "no such kernel" until real behaviour is seen. Keep the message; do not work around it.
+
+### 15.7 Status and fetch (no quota)
+```powershell
+python -m astroforge_worker.remote preflight status
+python -m astroforge_worker.remote preflight fetch --out "$env:TEMP\af-preflight-report"
+```
+Fetch after the state is `succeeded`, `failed` or `cancelled`. `--out` must be new or empty.
+
+| Fetch shows | Meaning | Action |
+|---|---|---|
+| `pass`, `run_verified: true`, `state: succeeded`, exit 0 | every required check passed | none; inference still needs separate approval |
+| `blocked`, only `model_discovery` | expected without a weights dataset (exit 1) | environment checks passed |
+| `offline_install` blocker (others `SKIP`) | no wheel dataset, other Python version, missing or corrupt wheel, torch too old | follow the message; for another Python edit `target` in the manifest, `lock`, `prepare`, upload a new version |
+| `cuda`, `gpu`, `gpu_arch`, `vram` | no usable GPU of the expected size | check accelerator and quota |
+| `worker_imports`, `flux2_pipeline_import`, `worker_protocol` | image and wheels do not work together | keep the report and kernel log |
+| `weights_*` | the weights dataset is incomplete, damaged, of another revision or was not prepared by section 17 | follow the message; rebuild and upload a new version |
+| `incomplete` | time budget, crash or no report | read `stopped_during` and the kernel log |
+| `stale: true` or `run_verified: false` | report is not provably from your run (exit 1) | do not rely on it; check the Kaggle page |
+
+`system_ram` is a warning only. A passing preflight does not change `validated` and does not authorize inference.
+
+### 15.8 Unknown job status
+Do not submit again while it is unknown.
+1. Open the `af-preflight` kernel on kaggle.com. Wait, or stop it there, until nothing is queued or running.
+2. `status` failing with a network or CLI error: run it again; it starts nothing.
+3. `state: unknown`: keep the printed message. The parser needs that wording; `reconcile` does not fix this.
+4. `reconciliation_required` (push timed out or interrupted, leftover lock, unreadable record, kernel not found): **fetch first** if a run happened, because clearing removes the expected `run_id`. Then:
+```powershell
+python -m astroforge_worker.remote reconcile list --state-dir "$HOME\.astroforge\remote"
+python -m astroforge_worker.remote reconcile clear preflight --state-dir "$HOME\.astroforge\remote" --confirm-no-active-run
+```
+Use your own state directory if you set one. Clearing starts and authorizes nothing. Do not delete the files by hand.
+
+### 15.9 Task 11 review (2026-12-07)
+Compared with the Kaggle CLI source on GitHub (`main`); Kaggle was not contacted.
+- Fixed: a second upload of a dataset failed forever, because the CLI says the slug is `already in use` and only `already exist` was recognised.
+- Fixed: `preflight submit` dropped the CLI's warning that a dataset was not attached.
+- Not verifiable without a real run: the status code for a kernel that does not exist (15.6), the status wording, whether Kaggle keeps `.whl` files as uploaded, and whether `datasets status` can report `ready` for the previous version just after a new one (the run-ID check would then fail the kernel).
+- The wheel bundle was not on this machine: the lock's names, versions and tags were checked, the wheel files and dependency closure were not (15.4 does that).
+- Tests: 215 worker, 6 Engine end-to-end.
+
+**Verification (Task 09):** 192 worker tests (135 before + 57 new), Engine unit tests, 6 Engine end-to-end tests. Not run: anything on Kaggle or a GPU.
+
+## 16. Job lifecycle consistency (Task 10)
+Tested with fake providers and the loopback runner only. Nothing was sent to Kaggle.
+
+| Stage | Inference and training | Preflight |
+|---|---|---|
+| Planned | job key = hash of kind, request, input hashes, provider and its settings | fixed key `preflight` |
+| Authorized | one-time grant file for that key, 60 min | typed `--approve-gpu-quota` |
+| Submitted | record `submitting` then `submitted`, with a per-submission `run_id` | same |
+| Running | provider status, not stored | `preflight status` |
+| Ended | record `failed`, `cancelled` or `lost` | not stored |
+| Retrieved | private download, checked, then moved to `out/`; record `fetched` | `preflight fetch --out` |
+| Reconciled | `reconcile clear` | same |
+
+- **Run identity.** `run_id` is written to the bundle's `job.json`; the runner copies `key` and `run_id` into `result.json` and `status.json`. Outputs naming another run give `reconciliation_required` and are not used; the record stays `submitted`, so re-running fetches again. Successful outputs without the expected `run_id` fail the integrity check. The Kaggle kernel script only accepts the job dataset of its own `run_id`.
+- **Re-attached live runs.** If Kaggle already has a queued or running kernel for the key, its `run_id` is unknown (`run_id: null` in the record), so only the job key is checked.
+- **Artifacts.** Every artifact or checkpoint named in `result.json` must be listed in the output manifest. Training checkpoints are installed under `<checkpoint_dir>/<key>/<run_id>/`.
+- **Binding.** For Kaggle the key includes account, accelerator, weights dataset, wheel dataset and the internet flag; changing one needs a new authorization and does not reuse earlier results. It does not include the session timeout, the contents of a dataset under the same name, or the worker source version.
+- **Late processes.** An outcome is written only while the record still names the same run.
+- **Preflight.** `fetch` exits 0 only when a recorded `run_id` matches the report (`run_verified: true`).
+- Kaggle records made before this change have a different key and are no longer matched. Before upgrading with a run in flight, check the Kaggle page.
+
+## 17. Model weights dataset (Task 12, 2026-12-07)
+**Status: implemented and tested with tiny synthetic files and a mocked Kaggle CLI. NOT run against Kaggle. No weights were downloaded or uploaded, no GPU quota used.** Nothing here shows that inference works.
+
+### 17.1 Architecture
+Three datasets stay separate: wheels (`robinlab/af-flux2-wheels`), model weights (`robinlab/af-flux2-klein-4b`) and the per-job dataset (never weights).
+
+| File (`worker/astroforge_worker/remote/`) | Role |
+|---|---|
+| `weights/flux2_klein_4b.model.json` | the pin: repository, revision, file list, sizes, upstream hashes. Trust anchor |
+| `weights/core.py` | verification and manifest (standard library; used on the host and on the kernel) |
+| `weights/prepare.py`, `weights/__main__.py` | local commands; no network, no upload |
+| `weights/remote_check.py` | `preflight dataset`: read-only Kaggle calls |
+
+Pin: `black-forest-labs/FLUX.2-klein-4B` at revision `e7b7dc27f91deacad38e78976d1f2b499d76a294`, read from the Hugging Face API on 2026-12-07. Large files carry the upstream sha256; small files the upstream git blob sha1.
+The generated `astroforge-model-manifest.json` records repository, revision, pipeline class, components, and size and sha256 of every file. It has no timestamps or local paths, so the same input gives the same bytes. It is never trusted without the pin.
+
+### 17.2 Required components (20 files, 15,980,151,320 bytes = 14.88 GiB)
+| Component | Files | Approx. size |
+|---|---|---|
+| pipeline | `model_index.json`, `LICENSE.md`, `README.md` | 20 kB |
+| `transformer/` (`Flux2Transformer2DModel`) | `config.json`, `diffusion_pytorch_model.safetensors` | 7.22 GiB |
+| `text_encoder/` (`Qwen3ForCausalLM`) | `config.json`, `generation_config.json`, 2 shards, shard index | 7.49 GiB |
+| `tokenizer/` (`Qwen2TokenizerFast`) | `tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`, `added_tokens.json`, `special_tokens_map.json`, `chat_template.jinja` | 15 MB |
+| `vae/` (`AutoencoderKLFlux2`) | `config.json`, `diffusion_pytorch_model.safetensors` | 0.16 GiB |
+| `scheduler/` (`FlowMatchEulerDiscreteScheduler`) | `scheduler_config.json` | 486 B |
+
+Left out: the root `flux-2-klein-4b.safetensors` (7.75 GB single-file copy that `from_pretrained` of this folder layout does not use), sample JPGs, `.gitattributes`.
+The component classes were compared with `pipeline_flux2_klein.py` of diffusers **v0.43.0** (the locked wheel). diffusers is not installed on the dev machine, so no `from_pretrained` was run; that stays unproven until a real run.
+
+### 17.3 Prepare (you run these; step 2 downloads about 15 GiB)
+Disk: about 15 GiB for the download. The upload folder uses hard links when it is on the same drive (no extra space). `kaggle ... -r zip` builds one archive per folder in `%TEMP%`, up to about 7.5 GiB at a time.
+```powershell
+cd D:\Apps\MyApps\Pendiing\projects\AstroForge\astroforge-app\worker
+# 1. inventory, free space and the download command; local only
+python -m astroforge_worker.remote.weights plan D:\
+# 2. your decision: download from Hugging Face (re-run the same command after an interruption)
+hf download black-forest-labs/FLUX.2-klein-4B --revision e7b7dc27f91deacad38e78976d1f2b499d76a294 --include "LICENSE.md" --include "README.md" --include "model_index.json" --include "scheduler/*" --include "text_encoder/*" --include "tokenizer/*" --include "transformer/*" --include "vae/*" --local-dir D:\af-flux2-src
+# 3. verify every pinned file (hashes about 15 GiB)
+python -m astroforge_worker.remote.weights check-source D:\af-flux2-src
+# 4. build the upload folder (new or empty), then verify it
+python -m astroforge_worker.remote.weights dataset D:\af-flux2-src D:\af-flux2-ds --owner robinlab --slug af-flux2-klein-4b --wheels-dataset robinlab/af-flux2-wheels
+python -m astroforge_worker.remote.weights verify D:\af-flux2-ds
+```
+`check-source` ignores extra files (they are not copied). `verify` is strict: missing, truncated, altered, extra or partial files and a wrong or incomplete manifest all fail. Do not edit files in either folder afterwards (hard links share contents).
+
+### 17.4 Upload (manual; publishes about 15 GiB to your private dataset)
+```powershell
+$env:TEMP = "D:\af-tmp"; $env:TMP = $env:TEMP; New-Item -ItemType Directory -Force $env:TEMP   # optional: keep archives off C:
+kaggle datasets create -p D:\af-flux2-ds -r zip -t
+kaggle datasets status robinlab/af-flux2-klein-4b
+```
+Use the full path of `kaggle.exe` if it is not on PATH (section 15.3). **Never add `--public`.** Then confirm on kaggle.com that the dataset shows *Private*.
+Interrupted upload: according to the CLI source, the dataset version is not created if a file fails to upload; run the command again. Whether it resumes or starts over for zipped folders is not verified. If the slug already exists, use `kaggle datasets version -p D:\af-flux2-ds -m "<note>" -r zip -t`.
+
+### 17.5 Configure and validate without a GPU
+```powershell
+$env:ASTROFORGE_KAGGLE_CLI = "<full path of kaggle.exe>"
+$env:ASTROFORGE_KAGGLE_USERNAME = "robinlab"
+$env:ASTROFORGE_KAGGLE_WHEELS_DATASET = "robinlab/af-flux2-wheels"
+$env:ASTROFORGE_KAGGLE_WEIGHTS_DATASET = "robinlab/af-flux2-klein-4b"
+python -m astroforge_worker.remote preflight dataset
+python -m astroforge_worker.remote preflight          # plan: no network
+```
+`preflight dataset` runs `datasets status`, `datasets metadata`, `datasets files` and downloads only the manifest. It starts no kernel.
+
+| Check | Fails when |
+|---|---|
+| `config` | variable unset, not `owner/slug`, same as the wheel dataset, or no credentials |
+| `access` | not found, no permission, network error, or status not `ready` |
+| `private` | the dataset is public (`SKIP`, not blocking, if Kaggle does not say) |
+| `file_list` | the list is unreadable or paginated |
+| `manifest` | manifest absent, other repository or revision, entries missing or wrong |
+| `files_match` | a required file is missing, has another size, or there is an extra file |
+| `adapter_compatibility` | pin and adapter name different models, or locked diffusers < 0.37 |
+
+Best result: `metadata_ok` with `model_ready: false` and `content_verified: false`. **This is not readiness**: file contents cannot be hashed from here.
+
+### 17.6 Content verification on the GPU preflight
+`preflight submit --approve-gpu-quota` (section 15; **uses quota**, your separate decision) now hashes every file of the mounted dataset as its last step (`weights_*` checks, report key `model_dataset`). Any failure blocks the result; running out of time gives `incomplete`, never `pass`.
+How long hashing 15 GiB from a Kaggle mount takes is unmeasured; it shares the 750 s budget. Inference jobs do not re-hash the dataset, so a dataset version uploaded after a passing preflight is unverified until you run it again.
+
+### 17.7 Licensing and acceptable use (not legal advice)
+| Component | Status | Evidence (read 2026-12-07) |
+|---|---|---|
+| Repository, transformer | Apache-2.0; the model card adds out-of-scope uses and says filters are encouraged for 4B | model card, `LICENSE.md` |
+| Text encoder | Shipped in the Apache-2.0 repository without its own licence file. Its config matches `Qwen/Qwen3-4B` in architecture (Apache-2.0). **Weight identity or provenance is not proven** (different sharding) | both repositories |
+| Tokenizer | `tokenizer.json`, `vocab.json`, `merges.txt` are byte-identical to `Qwen/Qwen3-4B` (Apache-2.0). Other tokenizer files are covered only by the klein repository licence | upstream hashes |
+| VAE | The BFL `flux2` GitHub README says the FLUX.2 autoencoder is Apache-2.0. **Open point:** `vae/config.json` names `black-forest-labs/FLUX.2-dev`, a repository under a non-commercial licence, and the README links the autoencoder there | README, config, Hub metadata |
+| Scheduler, pipeline config | covered by the repository licence | repository |
+
+The 9B variant is non-commercial and is rejected by repository id and revision. `LICENSE.md` and `README.md` travel inside the dataset. Have the VAE and text-encoder points reviewed before commercial use or any redistribution.
+
+### 17.8 Not verified until a real upload or run
+- Kaggle limits: no official page was read; third-party figures (100 to 200 GB of private storage) leave room for 15 GiB.
+- Whether Kaggle unpacks the folder archives into exactly `<folder>/<file>`. Any other layout fails closed in `files_match` or `weights_files_present`.
+- The output of `datasets files --csv` (names with folders, sizes in bytes) and the privacy field of `datasets metadata`, both taken from the CLI source, not seen live.
+- Hashing time on the kernel, and `from_pretrained` on this snapshot with the locked wheels.
+
+**Verification (2026-12-07):** 275 worker tests (215 before + 60 new), Engine unit tests and 6 Engine end-to-end tests passed; the download command was checked with `hf download --dry-run`.
