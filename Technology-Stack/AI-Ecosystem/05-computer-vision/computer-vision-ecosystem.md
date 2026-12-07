@@ -7,7 +7,7 @@
 
 ## 1. Core Computer Vision Tasks & Technologies
 
-| Task | AI / Deep Learning Approaches | Classical / Algorithmic Approaches | AstroForge Status |
+| Task | AI / Deep Learning Approaches | Classical / Algorithmic Approaches | TellPaint Status |
 | :--- | :--- | :--- | :--- |
 | **Image Classification** | `ConvNeXt`, `ViT`, `EVA-02`, `MobileNetV4` | SIFT/ORB + BoW + SVM | `EVALUATE` (ONNX/OpenVINO) |
 | **Object Detection** | `RT-DETR` (Apache 2.0), `YOLO` (check GPL/AGPL!) | Haar Cascades, HOG + SVM | `EVALUATE` (`RT-DETR` preferred over GPL YOLO) |

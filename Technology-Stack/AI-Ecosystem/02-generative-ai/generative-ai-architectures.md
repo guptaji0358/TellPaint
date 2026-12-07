@@ -1,7 +1,7 @@
 # Generative AI Architectures & Visual Synthesis
 
 **Last Updated:** 2026-12-06  
-**Note:** For AstroForge's specific adopted image-generation model choices (`FLUX.2 [klein] 4B`, `HiDream-I1/E1`, `OmniGen2`, `LaMa`, `IC-Light v1`, `Real-ESRGAN`), see [RECOMMENDED_TECHNOLOGY_STACK.md](../../RECOMMENDED_TECHNOLOGY_STACK.md).
+**Note:** For TellPaint's specific adopted image-generation model choices (`FLUX.2 [klein] 4B`, `HiDream-I1/E1`, `OmniGen2`, `LaMa`, `IC-Light v1`, `Real-ESRGAN`), see [RECOMMENDED_TECHNOLOGY_STACK.md](../../RECOMMENDED_TECHNOLOGY_STACK.md).
 
 ---
 

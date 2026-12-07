@@ -16,5 +16,5 @@
 ## 2. Memory Hierarchy & Offloading Physics
 
 Diffusion/Flow inference is **memory-bandwidth bound** during low-batch sampling ($B=1$) and **VRAM-capacity bound** when holding T5/VLM + DiT + VAE simultaneously.
-- **Shared GPU Memory (Windows WDDM):** Overflowing dedicated VRAM spills to system RAM over PCIe 4.0 x16 (~32 GB/s), causing **5–20× latency spikes**. AstroForge must explicitly prevent silent WDDM spill via **sequential module offloading** (`encode -> offload -> denoise -> offload -> decode`).
+- **Shared GPU Memory (Windows WDDM):** Overflowing dedicated VRAM spills to system RAM over PCIe 4.0 x16 (~32 GB/s), causing **5–20× latency spikes**. TellPaint must explicitly prevent silent WDDM spill via **sequential module offloading** (`encode -> offload -> denoise -> offload -> decode`).
 - **NVMe SSD Storage:** Weights range from 8 GB (`FLUX.2 [klein] 4B` FP16) to 64+ GB (`FLUX.2 [dev]`). NVMe Gen4 (>5 GB/s) is recommended to keep cold model load times under 3–8 seconds.

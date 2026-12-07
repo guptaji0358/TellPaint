@@ -23,4 +23,4 @@
 | **Ultralytics YOLO (v8/v11)** | `REJECTED` | `AGPL-3.0` license incompatible with commercial proprietary distribution without paid license. Use `RT-DETR` (Apache 2.0). |
 | **Pretraining Foundation Models** | `REJECTED` | Prohibitive compute (\$1M–\$10M+) and IP/data liability. |
 | **Audio (ASR/TTS) & Video Gen** | `DEFERRED` | Validated (`Whisper`, `Kokoro`), deferred until audio/video milestones. |
-| **Robotics / Embodied AI** | `OUT OF SCOPE` | Outside AstroForge's software domain. |
+| **Robotics / Embodied AI** | `OUT OF SCOPE` | Outside TellPaint's software domain. |

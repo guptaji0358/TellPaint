@@ -1,4 +1,4 @@
-# AstroForge — Automatic Python Delegation & Asynchronous Background Execution Architecture
+# TellPaint — Automatic Python Delegation & Asynchronous Background Execution Architecture
 
 **Date:** 2026-12-06  
 **Status:** `RECOMMENDATION` (Architectural Planning & Research — No Implementation)  
@@ -35,7 +35,7 @@ Claude evaluates each subtask against a **Delegation Decision Matrix** without a
 ## 3. Temporary Script Generation Architecture
 
 Every delegated task generates an ephemeral, self-contained script:
-- **Location**: `%TEMP%\astroforge_tasks\<task_id>\run.py` (never inside the project source tree).
+- **Location**: `%TEMP%\tellpaint_tasks\<task_id>\run.py` (never inside the project source tree).
 - **Mandatory Structure**:
   - `TASK_ID`: UUID or timestamped slug.
   - **Explicit I/O**: `--input <path>` and `--output <dir>/result.json`.
@@ -96,8 +96,8 @@ Python writes a compact `result.json` (<1 KB) so Claude never ingests raw logs o
   "exit_code": 0,
   "duration_sec": 42.7,
   "summary": "Processed 1,240 files; 0 errors; 3 warnings.",
-  "artifacts": ["C:/Users/.../AppData/Local/Temp/astroforge_tasks/af-20261206-001/report.csv"],
-  "log_path": "C:/Users/.../AppData/Local/Temp/astroforge_tasks/af-20261206-001/execution.log",
+  "artifacts": ["C:/Users/.../AppData/Local/Temp/tellpaint_tasks/af-20261206-001/report.csv"],
+  "log_path": "C:/Users/.../AppData/Local/Temp/tellpaint_tasks/af-20261206-001/execution.log",
   "requires_human_action": false,
   "error": null
 }
@@ -115,7 +115,7 @@ Python writes a compact `result.json` (<1 KB) so Claude never ingests raw logs o
 
 ## 9. Security & Execution Boundaries
 
-- **Filesystem Scope**: Scripts receive explicit `--allowed-root <workspace>` and write outputs only to `%TEMP%\astroforge_tasks\<task_id>\`.
+- **Filesystem Scope**: Scripts receive explicit `--allowed-root <workspace>` and write outputs only to `%TEMP%\tellpaint_tasks\<task_id>\`.
 - **No Unbounded Destructive Ops**: Tasks involving `git push`, deleting workspace files, or modifying system config are **excluded** from automatic delegation and require explicit user confirmation.
 - **Audit Log**: Every delegated task appends `{task_id, timestamp, script_hash, status}` to a local audit log.
 
@@ -170,5 +170,5 @@ sequenceDiagram
 ## 13. Known Limitations & Unresolved Decisions
 
 1. **Interactive TUI vs. Headless `--resume`**: `claude -p --resume <id>` runs a headless turn and exits; if the user has an interactive TUI open on the same session, concurrent writes to the JSONL transcript must be avoided (preferring `--resume` only when the interactive session is closed/idle, or using `run_in_background: true` when an interactive TUI is active).
-2. **Supervisor Packaging**: Whether the supervisor should be a small standalone Python script or a compiled helper in `AstroForge/CLI/`.
-3. **Cleanup Timing**: Immediate deletion of `%TEMP%\astroforge_tasks\<task_id>` vs. 24-hour TTL for post-mortem debugging.
+2. **Supervisor Packaging**: Whether the supervisor should be a small standalone Python script or a compiled helper in `TellPaint/CLI/`.
+3. **Cleanup Timing**: Immediate deletion of `%TEMP%\tellpaint_tasks\<task_id>` vs. 24-hour TTL for post-mortem debugging.

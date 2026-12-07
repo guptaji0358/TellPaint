@@ -1,0 +1,24 @@
+# TellPaint Technical Glossary
+
+- **AR (Autoregressive):** Sequential generation predicting one discrete or continuous token at a time conditioned on prior tokens.
+- **C2PA:** Coalition for Content Provenance and Authenticity; cryptographic metadata standard for AI-generated media provenance.
+- **CFG (Classifier-Free Guidance):** Inference technique blending conditional and unconditional model predictions to trade diversity for prompt adherence.
+- **CLIP:** Contrastive Language-Image Pre-training; joint text-image embedding model used for conditioning and evaluation.
+- **ControlNet:** Neural network adapter injecting spatial conditioning (edges, depth, pose) into a pretrained diffusion backbone.
+- **DDIM / DDPM:** Denoising Diffusion Implicit/Probabilistic Models; foundational discrete-time diffusion formulations.
+- **DiT (Diffusion Transformer):** Transformer architecture replacing the U-Net backbone in diffusion/flow-matching models.
+- **Flow Matching / Rectified Flow:** Continuous-time generative modeling learning straight-line ODE velocity fields from noise to data.
+- **GGUF:** GPT-Generated Unified Format; binary format supporting quantized weights (Q4_K_M, Q8_0) for memory-efficient inference.
+- **Inpainting / Outpainting:** Regenerating masked interior regions (inpainting) or extending image boundaries (outpainting).
+- **IP-Adapter:** Image Prompt Adapter; lightweight cross-attention module injecting reference image embeddings for identity/style transfer.
+- **KV-Cache:** Key-Value attention cache reused across autoregressive or multi-step attention passes to cut latency.
+- **Latent Space:** Compressed lower-dimensional representation produced by a VAE encoder, reducing compute vs. pixel-space diffusion.
+- **LoRA (Low-Rank Adaptation):** Parameter-efficient fine-tuning injecting trainable low-rank matrices into frozen model weights.
+- **MMDiT (Multimodal DiT):** Diffusion Transformer using separate weights for text and image modalities with joint bidirectional attention.
+- **NF4 / FP8 / INT4 / INT8:** Low-bit numerical formats reducing VRAM footprint and increasing memory-bandwidth throughput.
+- **ODE / SDE Solvers:** Numerical integrators (Euler, DPM-Solver++, Heun) used to sample from continuous-time diffusion/flow models.
+- **Rectified Flow:** Straightened ODE trajectory formulation enabling few-step (4–8 steps) or single-step distilled sampling.
+- **SAM (Segment Anything Model):** Promptable vision foundation model for zero-shot semantic/instance mask generation.
+- **T5-XXL / Mistral:** Large language/VLM encoders used to extract rich text/multimodal conditioning embeddings.
+- **VAE (Variational Autoencoder):** Encoder-decoder network mapping images between pixel space and compact latent space.
+- **VLM (Vision-Language Model):** Multimodal transformer capable of joint image understanding, reasoning, and instruction following.

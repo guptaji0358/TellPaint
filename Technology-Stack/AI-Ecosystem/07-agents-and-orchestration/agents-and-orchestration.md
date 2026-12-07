@@ -19,4 +19,4 @@
 ## 2. Model Context Protocol (MCP) & Tool Integration
 
 - **MCP (MIT):** Standardized JSON-RPC protocol decoupling AI models from tools, resources, and prompts.
-- **AstroForge Integration:** Expose AstroForge's C++20 engine capabilities (canvas ops, layer management, export, CLI) as MCP tools so both local SLMs and external AI clients can drive AstroForge safely.
+- **TellPaint Integration:** Expose TellPaint's C++20 engine capabilities (canvas ops, layer management, export, CLI) as MCP tools so both local SLMs and external AI clients can drive TellPaint safely.

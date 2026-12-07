@@ -7,7 +7,7 @@
 
 ## 1. Core Learning Paradigms
 
-| Paradigm | Mechanism | Primary Use Cases in AstroForge |
+| Paradigm | Mechanism | Primary Use Cases in TellPaint |
 | :--- | :--- | :--- |
 | **Supervised Learning** | Learns mapping $f: X \to Y$ from labeled pairs $(x_i, y_i)$. | Image classification, object detection, semantic segmentation, intent classification. |
 | **Unsupervised Learning** | Discovers latent structure, clusters, or density without labels. | Asset clustering, color palette extraction ($k$-means), anomaly detection, PCA. |

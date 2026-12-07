@@ -1,7 +1,7 @@
-# AstroForge AI Technology Ecosystem — Master Index
+# TellPaint AI Technology Ecosystem — Master Index
 
 **Last Updated:** 2026-12-06  
-**Scope:** Comprehensive AI/ML knowledge base for AstroForge (C++20, Qt 6 / QML, Python 3.11+, Independent Engine, Local/Cloud/Hybrid Execution).  
+**Scope:** Comprehensive AI/ML knowledge base for TellPaint (C++20, Qt 6 / QML, Python 3.11+, Independent Engine, Local/Cloud/Hybrid Execution).  
 **Relationship to Root Docs:** Complements [RECOMMENDED_TECHNOLOGY_STACK.md](../RECOMMENDED_TECHNOLOGY_STACK.md), [hardware-classes-and-backends.md](../hardware-classes-and-backends.md), [inference-and-serving-stack.md](../inference-and-serving-stack.md), and [REJECTED_TECHNOLOGIES.md](../REJECTED_TECHNOLOGIES.md) without duplicating their image-generation-specific tables.
 
 ---
@@ -10,7 +10,7 @@
 
 | Directory | Domain | Key Deliverables Covered |
 | :--- | :--- | :--- |
-| [00-overview/](file:///d:/Apps/MyApps/Pendiing/projects/AstroForge/Technology-Stack/AI-Ecosystem/00-overview/) | Master Index, Inventory, Architecture Integration | Master Index, Comprehensive Technology Inventory, AstroForge Integration |
+| [00-overview/](file:///d:/Apps/MyApps/Pendiing/projects/AstroForge/Technology-Stack/AI-Ecosystem/00-overview/) | Master Index, Inventory, Architecture Integration | Master Index, Comprehensive Technology Inventory, TellPaint Integration |
 | [01-ai-foundations/](file:///d:/Apps/MyApps/Pendiing/projects/AstroForge/Technology-Stack/AI-Ecosystem/01-ai-foundations/) | AI, ML, Deep Learning & Classical ML | Paradigms, Classical ML, Statistical & Probabilistic Learning |
 | [02-generative-ai/](file:///d:/Apps/MyApps/Pendiing/projects/AstroForge/Technology-Stack/AI-Ecosystem/02-generative-ai/) | Generative AI Architectures & Visual Synthesis | Diffusion, Flow Matching, Autoregressive, GANs, VAEs, Image Gen/Edit |
 | [03-llm-and-nlp/](file:///d:/Apps/MyApps/Pendiing/projects/AstroForge/Technology-Stack/AI-Ecosystem/03-llm-and-nlp/) | Large/Small Language Models & NLP | Transformers, Reasoning, Structured Output, Tool Calling, NLP Tasks |
@@ -31,8 +31,8 @@
 
 ## 2. Adoption Status Legend
 
-- **`ADOPTED`**: Cleared for production use in AstroForge (commercially safe license, verified compatibility).
+- **`ADOPTED`**: Cleared for production use in TellPaint (commercially safe license, verified compatibility).
 - **`EVALUATE`**: High-potential candidate undergoing technical/licensing evaluation.
-- **`DEFERRED`**: Valid technology, but not needed for current AstroForge milestones.
+- **`DEFERRED`**: Valid technology, but not needed for current TellPaint milestones.
 - **`REJECTED`**: Excluded due to licensing (e.g., NC/territorial), technical, or cost constraints.
-- **`OUT OF SCOPE`**: Outside AstroForge's product domain (e.g., physical robotics).
+- **`OUT OF SCOPE`**: Outside TellPaint's product domain (e.g., physical robotics).

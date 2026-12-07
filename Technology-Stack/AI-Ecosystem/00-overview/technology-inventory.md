@@ -1,13 +1,13 @@
 # Comprehensive AI Technology Inventory
 
 **Last Updated:** 2026-12-06  
-**Purpose:** Master cross-reference of AI frameworks, libraries, and model families across all AstroForge domains.
+**Purpose:** Master cross-reference of AI frameworks, libraries, and model families across all TellPaint domains.
 
 ---
 
 ## 1. Core Frameworks & Libraries
 
-| Category | Technology | License | Primary Role in AstroForge | Status |
+| Category | Technology | License | Primary Role in TellPaint | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Deep Learning Runtime** | PyTorch 2.x (`torch.compile`) | BSD-3 | Primary Python training & inference runtime | `ADOPTED` |
 | **Model & Pipeline Hub** | `transformers`, `diffusers` | Apache 2.0 | Standard HF model/pipeline orchestration | `ADOPTED` |

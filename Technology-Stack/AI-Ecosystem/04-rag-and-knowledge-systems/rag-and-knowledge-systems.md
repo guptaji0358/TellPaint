@@ -24,7 +24,7 @@
 
 ## 3. Vector Databases & Indexing
 
-| Database | License | Deployment | AstroForge Fit |
+| Database | License | Deployment | TellPaint Fit |
 | :--- | :--- | :--- | :--- |
 | **`sqlite-vec`** | MIT / Apache 2.0 | Embedded (in-process C/C++/Python) | **Best for local desktop** zero-dependency storage. |
 | **`FAISS`** | MIT | Embedded library (CPU/GPU) | High-speed in-memory similarity search. |

@@ -7,7 +7,7 @@
 
 ## 1. Adaptation & Fine-Tuning Spectrum
 
-| Method | Mechanism | VRAM Requirement | AstroForge Fit |
+| Method | Mechanism | VRAM Requirement | TellPaint Fit |
 | :--- | :--- | :--- | :--- |
 | **Pretraining from Scratch** | Train all weights on trillions of tokens/images. | Multi-node H100/B200 (\$1M–\$10M+) | `REJECTED` (cost & IP liability). |
 | **Full Fine-Tuning** | Update all model parameters on domain data. | High (4× model size in BF16 + Adam) | `DEFERRED` (only for small <1B CV models). |

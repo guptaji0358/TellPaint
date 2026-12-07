@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "tellpaint-rea": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "d:/Apps/MyApps/Pendiing/projects/AstroForge/.tellpaint/rea-mcp",
+        "rea-mcp"
+      ],
+      "env": {
+        "REA_DOCS_DIR": "d:/Apps/MyApps/Pendiing/projects/AstroForge/TellPaint-REA",
+        "REA_DATA_DIR": "d:/Apps/MyApps/Pendiing/projects/AstroForge/.tellpaint"
+      }
+    }
+  }
+}

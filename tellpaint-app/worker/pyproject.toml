@@ -1,0 +1,15 @@
+[project]
+name = "tellpaint-worker"
+version = "0.1.0"
+description = "TellPaint Python AI worker: operation registry + backends, driven by the C++ Engine over JSON-lines stdio"
+requires-python = ">=3.11"
+dependencies = ["numpy", "pillow", "opencv-python-headless"]
+
+[project.optional-dependencies]
+flux2 = ["torch>=2.6", "diffusers>=0.37.0", "transformers", "accelerate"]
+remote = ["packaging"]   # host-side offline wheel tooling (tellpaint_worker.remote.deps)
+test = ["pytest", "packaging"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

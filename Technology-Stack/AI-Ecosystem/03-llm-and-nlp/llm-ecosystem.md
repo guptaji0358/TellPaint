@@ -15,7 +15,7 @@
 
 ---
 
-## 2. Key LLM Capabilities for AstroForge
+## 2. Key LLM Capabilities for TellPaint
 
 - **Small Language Models (SLMs, 1B–9B):** `Qwen3-4B` (Apache 2.0), `Phi-4-mini` (MIT), `Llama-3.2-3B` — fit in 2–6 GB VRAM (INT4/FP8) for local intent routing, prompt expansion, and UI assistance.
 - **Reasoning Models:** Test-time compute / Chain-of-Thought (CoT) models (e.g., `Qwen3` thinking mode, `DeepSeek-R1` distillations) for complex multi-step planning.

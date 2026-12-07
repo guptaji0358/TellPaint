@@ -1,0 +1,87 @@
+{
+  "checked_date": "2026-11-30",
+  "models": [
+    {
+      "id": "gpt-image-2.6-sunburst",
+      "provider": "OpenAI",
+      "type": "proprietary_api",
+      "architecture": "Native Multimodal",
+      "vram_gb_fp16": null,
+      "license": "Proprietary",
+      "commercial_self_host": false,
+      "cost_per_image_usd": "0.005-0.21",
+      "tellpaint_role": "benchmark_and_optional_api"
+    },
+    {
+      "id": "gemini-3.1-flash-image-preview",
+      "provider": "Google",
+      "type": "proprietary_api",
+      "architecture": "Native Multimodal (Nano Banana 2)",
+      "vram_gb_fp16": null,
+      "license": "Proprietary",
+      "commercial_self_host": false,
+      "cost_per_image_usd": "0.034-0.151",
+      "tellpaint_role": "optional_cloud_api"
+    },
+    {
+      "id": "flux-2-klein-4b",
+      "provider": "Black Forest Labs",
+      "type": "open_weights",
+      "architecture": "Flow-Matching DiT (4B)",
+      "vram_gb_fp16": "8-13",
+      "license": "Apache-2.0",
+      "commercial_self_host": true,
+      "tellpaint_role": "primary_local_and_fast_cloud"
+    },
+    {
+      "id": "flux-2-dev-32b",
+      "provider": "Black Forest Labs",
+      "type": "open_weights",
+      "architecture": "32B DiT + 24B Mistral VLM",
+      "vram_gb_fp16": "70-90",
+      "license": "FLUX Non-Commercial",
+      "commercial_self_host": false,
+      "tellpaint_role": "rejected_unless_enterprise_license"
+    },
+    {
+      "id": "hidream-i1-full-17b",
+      "provider": "HiDream-ai",
+      "type": "open_weights",
+      "architecture": "Sparse MoE DiT (17B)",
+      "vram_gb_fp16": "34-48",
+      "license": "MIT",
+      "commercial_self_host": true,
+      "tellpaint_role": "primary_high_quality_cloud"
+    },
+    {
+      "id": "omnigen2",
+      "provider": "VectorSpaceLab",
+      "type": "open_weights",
+      "architecture": "Qwen-VL-2.5 + Decoupled Flow",
+      "vram_gb_fp16": "16-24",
+      "license": "Apache-2.0",
+      "commercial_self_host": true,
+      "tellpaint_role": "primary_unified_editing"
+    },
+    {
+      "id": "sd-3.5-large",
+      "provider": "Stability AI",
+      "type": "open_weights",
+      "architecture": "MMDiT (8B)",
+      "vram_gb_fp16": "18-24",
+      "license": "Stability Community (<$1M rev)",
+      "commercial_self_host": true,
+      "tellpaint_role": "secondary_conditional_under_1m"
+    },
+    {
+      "id": "hunyuan-image-3.0",
+      "provider": "Tencent",
+      "type": "open_weights",
+      "architecture": "MoE Multimodal",
+      "vram_gb_fp16": "48+",
+      "license": "Tencent Community (Excl. EU/UK/KR)",
+      "commercial_self_host": false,
+      "tellpaint_role": "rejected_territorial_restriction"
+    }
+  ]
+}

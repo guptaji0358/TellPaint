@@ -9,7 +9,7 @@
 
 Deep learning is **not** always superior. For structured/tabular data, low-latency heuristics, and small datasets, classical ML is faster, interpretable, and runs on CPU in microseconds:
 
-| Family | Algorithms | Strengths | AstroForge Applicability |
+| Family | Algorithms | Strengths | TellPaint Applicability |
 | :--- | :--- | :--- | :--- |
 | **Tree Ensembles** | `XGBoost`, `LightGBM`, `CatBoost` | State-of-the-art on tabular data; handles missing values; fast CPU inference. | Telemetry/crash prediction, job-duration estimation, model routing heuristics. |
 | **Linear & Generalized Linear** | Ridge, Lasso, Logistic Regression | Interpretable, $O(d)$ inference, convex optimization. | Scoring/ranking fusion, calibration, baseline classifiers. |

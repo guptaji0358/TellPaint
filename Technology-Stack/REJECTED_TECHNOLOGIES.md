@@ -5,7 +5,7 @@
 
 | Technology | Category | Reason for Rejection | Evidence | Reconsideration Condition |
 | :--- | :--- | :--- | :--- | :--- |
-| **`FLUX.2 [dev]` & `FLUX.1 Fill [dev]`** | Base / Inpaint DiT | **FLUX Non-Commercial License** prohibits commercial SaaS without paid BFL enterprise deal. | BFL Model Card / License ([commercial-licensing-matrix.md](../08-security-and-compliance/commercial-licensing-matrix.md)) | Only if AstroForge signs a BFL commercial license. |
+| **`FLUX.2 [dev]` & `FLUX.1 Fill [dev]`** | Base / Inpaint DiT | **FLUX Non-Commercial License** prohibits commercial SaaS without paid BFL enterprise deal. | BFL Model Card / License ([commercial-licensing-matrix.md](../08-security-and-compliance/commercial-licensing-matrix.md)) | Only if TellPaint signs a BFL commercial license. |
 | **`Qwen-Image-2.1`** | Unified Gen/Edit | **Qwen Research License** requires explicit written clearance for self-hosted commercial monetization. | Qwen GitHub / HF License | Only if Alibaba grants commercial license or releases Apache 2.0 weights. |
 | **`HunyuanImage 3.0`** | Multimodal Gen | **Tencent Community License** excludes **EU, UK, and South Korea**, blocking global SaaS. | Tencent License ([model-landscape-comparison.md](../04-models-and-ai/model-landscape-comparison.md)) | Only if territorial exclusions are removed. |
 | **`RMBG-2.0` (Bria AI)** | Alpha Matting | **CC BY-NC 4.0** prohibits self-hosted commercial deployment. | Bria AI HF Card ([segmentation-matting-relighting.md](../06-capabilities-and-features/segmentation-matting-relighting.md)) | Only via paid Bria API or commercial contract. |

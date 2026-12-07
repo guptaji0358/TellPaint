@@ -7,7 +7,7 @@
 
 ## 1. Core NLP Tasks: AI vs. Classical
 
-| Task | Modern AI Approach | Classical / Lightweight Approach | AstroForge Recommendation |
+| Task | Modern AI Approach | Classical / Lightweight Approach | TellPaint Recommendation |
 | :--- | :--- | :--- | :--- |
 | **Tokenization** | BPE (`tiktoken`), WordPiece, Unigram (`SentencePiece`) | Whitespace / Regex | Use model-native tokenizers (`transformers` / `tokenizers`). |
 | **Text Embeddings** | `BGE-M3` (MIT), `Nomic Embed` (Apache 2.0), `E5` | TF-IDF, BM25 | Hybrid: `BGE-M3` + BM25. |

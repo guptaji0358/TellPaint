@@ -7,7 +7,7 @@
 
 ## 1. Licensing & Commercial Readiness
 
-Every self-hosted model and library in AstroForge must pass commercial clearance:
+Every self-hosted model and library in TellPaint must pass commercial clearance:
 - **Cleared:** `Apache 2.0`, `MIT`, `BSD-3`, `OpenRAIL-M` (verify no NC/territorial clauses).
 - **Restricted / Rejected:** `CC BY-NC`, `FLUX Non-Commercial`, `Tencent Community License` (EU/UK/KR exclusions), `AGPL-3.0` (e.g., Ultralytics YOLO without commercial license).
 
