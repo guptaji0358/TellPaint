@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AstroForgeImageJobRequest",
+  "type": "object",
+  "required": ["operation", "prompt"],
+  "properties": {
+    "operation": {
+      "type": "string",
+      "enum": ["generate", "edit", "inpaint", "outpaint", "remove_bg", "relight", "upscale"]
+    },
+    "prompt": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "negative_prompt": { "type": "string", "maxLength": 2000 },
+    "quality_tier": {
+      "type": "string",
+      "enum": ["fast", "balanced", "high", "max"],
+      "default": "balanced"
+    },
+    "execution_target": {
+      "type": "string",
+      "enum": ["auto", "local_only", "cloud_only"],
+      "default": "auto"
+    },
+    "aspect_ratio": {
+      "type": "string",
+      "enum": ["1:1", "3:2", "2:3", "4:3", "3:4", "16:9", "9:16", "21:9", "auto"],
+      "default": "1:1"
+    },
+    "reference_images": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["url"],
+        "properties": {
+          "url": { "type": "string", "format": "uri" },
+          "role": { "type": "string", "enum": ["subject", "style", "layout", "base_edit"] }
+        }
+      }
+    },
+    "mask_url": { "type": "string", "format": "uri" },
+    "background": { "type": "string", "enum": ["auto", "opaque", "transparent"], "default": "auto" },
+    "output_format": { "type": "string", "enum": ["png", "jpeg", "webp", "svg"], "default": "png" },
+    "conversation_id": { "type": "string" },
+    "parent_job_id": { "type": "string" },
+    "seed": { "type": "integer", "minimum": 0 }
+  }
+}
