@@ -1,7 +1,8 @@
 """Host side of the Kaggle preflight: python -m tellpaint_worker.remote preflight plan|dataset|submit|status|fetch
 
 Only ``submit --approve-gpu-quota`` starts anything. ``plan`` makes no CLI/network call at all. ``dataset`` makes
-read-only Kaggle calls about the weights dataset: no kernel, no GPU, no upload.
+read-only Kaggle calls about the weights dataset: no kernel, no GPU, no upload. ``submit`` runs the same metadata check
+first when a weights dataset is configured, and starts nothing if it fails.
 """
 from __future__ import annotations
 
@@ -75,9 +76,12 @@ def main(args: list[str], cfg: RemoteConfig, provider: KaggleProvider | None = N
         if a.action in ("plan", "submit"):
             ok, why = prov.check_preflight()
             warnings = [] if cfg.kaggle_weights_dataset else [
-                "no weights dataset configured: the model discovery check will FAIL"]
+                "no weights dataset configured: the model discovery check will FAIL "
+                "(set TELLPAINT_KAGGLE_WEIGHTS_DATASET to your private model dataset)"]
         if a.action == "plan":
             say(started=False, ready_to_submit=ok, reason=why, warnings=warnings, kernel=prov.preflight_metadata(),
+                weights_metadata="not checked: plan makes no Kaggle call; run `preflight dataset` (submit runs it first)"
+                if cfg.kaggle_weights_dataset else "no weights dataset configured",
                 max_session_seconds=PREFLIGHT_TIMEOUT_S,
                 configured_thresholds={"min_vram_gib": cfg.preflight_min_vram_gib, "min_ram_gib": cfg.preflight_min_ram_gib},
                 state_dir=str(state_dir(cfg)), uses_gpu_quota_only_with=f"preflight submit {APPROVE}")
@@ -89,6 +93,13 @@ def main(args: list[str], cfg: RemoteConfig, provider: KaggleProvider | None = N
             if not ok:
                 say(started=False, reason=why)
                 return 1
+            if cfg.kaggle_weights_dataset:  # read-only calls; spend no quota on a dataset that is already known bad
+                checked = inspect_weights(prov)
+                if not checked["metadata_valid"]:
+                    say(started=False, reason="the weights dataset failed metadata validation; nothing was uploaded or started",
+                        blockers=checked["blockers"], failed_checks=[c for c in checked["checks"] if c["status"] == "FAIL"],
+                        next="fix the dataset, then run `preflight dataset`")
+                    return 1
             handle = _submit(prov, state_dir(cfg))
             say(started=not handle["reattached"], kernel=handle["kernel"],
                 warnings=warnings + handle.get("push_warnings", []), run_id=handle["run_id"],
