@@ -446,19 +446,7 @@ $env:TELLPAINT_KAGGLE_WEIGHTS_DATASET = "robinlab/af-flux2-klein-4b"
 python -m tellpaint_worker.remote preflight dataset
 python -m tellpaint_worker.remote preflight          # plan: no network
 ```
-`preflight dataset` runs `datasets status`, `datasets metadata`, `datasets files` and downloads only the manifest. It starts no kernel.
-
-| Check | Fails when |
-|---|---|
-| `config` | variable unset, not `owner/slug`, same as the wheel dataset, or no credentials |
-| `access` | not found, no permission, network error, or status not `ready` |
-| `private` | the dataset is public (`SKIP`, not blocking, if Kaggle does not say) |
-| `file_list` | the list is unreadable or paginated |
-| `manifest` | manifest absent, other repository or revision, entries missing or wrong |
-| `files_match` | a required file is missing, has another size, or there is an extra file |
-| `adapter_compatibility` | pin and adapter name different models, or locked diffusers < 0.37 |
-
-Best result: `metadata_ok` with `model_ready: false` and `content_verified: false`. **This is not readiness**: file contents cannot be hashed from here.
+`preflight dataset` runs `datasets status`, `datasets metadata`, `datasets files` and downloads only the manifest. It starts no kernel. The checks, outputs and failures are described in section 18.
 
 ### 17.6 Content verification on the GPU preflight
 `preflight submit --approve-gpu-quota` (section 15; **uses quota**, your separate decision) now hashes every file of the mounted dataset as its last step (`weights_*` checks, report key `model_dataset`). Any failure blocks the result; running out of time gives `incomplete`, never `pass`.
@@ -482,3 +470,88 @@ The 9B variant is non-commercial and is rejected by repository id and revision. 
 - Hashing time on the kernel, and `from_pretrained` on this snapshot with the locked wheels.
 
 **Verification (2026-12-07):** 275 worker tests (215 before + 60 new), Engine unit tests and 6 Engine end-to-end tests passed; the download command was checked with `hf download --dry-run`.
+
+## 18. Dataset integration and metadata validation (Task 13, 2026-12-07)
+**Status: implemented and tested with a mocked Kaggle CLI. The real weights dataset has NOT been validated:** on 2026-12-07 Kaggle answered 403 for `robinlab/af-flux2-klein-4b`, and `kaggle datasets list -m` for the same login showed only `robinlab/af-flux2-wheels`. No GPU job, inference, upload or weight download was run.
+
+### 18.1 Three different things
+| | Metadata validation | Content validation | GPU validation |
+|---|---|---|---|
+| Command | `preflight dataset` | last step of `preflight submit --approve-gpu-quota` | the same run's other checks; inference is separate and not done |
+| Runs | on your machine | on the Kaggle kernel | on the Kaggle kernel |
+| Proves | access, owner, privacy, names, sizes, manifest agrees with the pin | every file matches the pinned sha256 or git blob sha1 | environment, packages, GPU |
+| Does not prove | anything about file contents | that the model loads or generates | that the model loads or generates |
+| Quota | none | GPU quota | GPU quota |
+
+`metadata_ok` is never readiness: a file of the right name and size with different bytes passes it. `flux2-klein-4b` stays `validated=False`.
+
+### 18.2 Attachment requirements
+- `TELLPAINT_KAGGLE_WEIGHTS_DATASET = "<owner>/<slug>"`, private, not the wheel dataset, and `<owner>` equal to `TELLPAINT_KAGGLE_USERNAME`.
+- The kernel attaches it through `dataset_sources`, read-only, with internet off.
+- `preflight submit` now runs the metadata validation first when the variable is set. If it fails, nothing is uploaded or started (`started: false`). Without the variable, submit still works as an environment-only run (section 15) and warns.
+- `preflight` (plan) still makes no Kaggle call and says the dataset was not checked.
+- Inference and training jobs do not run this check.
+
+### 18.3 Required structure
+```
+tellpaint-model-manifest.json
+model_index.json  LICENSE.md  README.md
+scheduler/  text_encoder/  tokenizer/  transformer/  vae/     (files as in 17.2)
+```
+Exactly these 21 files. This is what section 17 builds; **how Kaggle lists it has not been observed** for this dataset. A wrapper folder, lost folders, unextracted archives or any extra file (including an uploaded `dataset-metadata.json`) fail.
+
+A dataset built before the project was renamed holds `astroforge-model-manifest.json`. It is rejected (`legacy_manifest`): rebuild the folder with the current code (17.3 step 4) and upload a new version.
+
+### 18.4 Observed Kaggle responses (CLI 2.2.5, 2026-12-07, on the private wheel dataset)
+- `datasets status` prints `ready`.
+- `datasets files --csv` prints `name,size,creationDate`, size in bytes; with more pages, a `Next Page Token = ...` line comes first.
+- `datasets metadata` writes `{"info": {"datasetSlug", "ownerUser", "isPrivate", ...}}`.
+- A dataset that does not exist gives **403 Forbidden**, not 404, so "missing" and "not shared with you" cannot be told apart.
+
+Not observed: names with folders in the file list, and the single-file manifest download.
+
+### 18.5 Checks
+All are required. A failed check carries `code` and `hint`. `config` and `access` failures skip the rest, as does an unreadable `file_list`.
+
+| Check | Codes |
+|---|---|
+| `config` | `not_configured`, `invalid_reference`, `no_account`, `wrong_owner` |
+| `access` | `not_found_or_forbidden`, `auth_failed`, `rate_limited`, `timeout`, `cli_error`, `not_ready` |
+| `identity` | `identity_mismatch`, `metadata_unavailable` (or the call's own error code) |
+| `private` | `public_dataset`, `privacy_unknown` (or the call's own error code) |
+| `file_list` | `listing_unreadable`, `listing_paginated`, `duplicate_files` |
+| `structure` | `bad_structure` |
+| `manifest` | `manifest_missing`, `legacy_manifest`, `manifest_malformed`, `manifest_mismatch` |
+| `files_match` | `files_mismatch` |
+| `adapter_compatibility` | `adapter_incompatible` |
+
+Changed from section 17: unknown privacy now fails (it was a non-blocking `SKIP`), and the manifest must match the pin in every field (extra or repeated keys, component totals).
+
+**Limit of the manifest check:** the pin has an upstream sha256 only for the 5 large files. For the other 15 the manifest's sha256 cannot be checked from metadata; the kernel checks those files against the pinned git blob sha1 and the manifest.
+
+### 18.6 Expected output
+Success (exit 0), shortened; the values are from the mocked tests, not from Kaggle:
+```json
+{"result": "metadata_ok", "metadata_valid": true, "dataset": "robinlab/af-flux2-klein-4b",
+ "checks": [{"id": "private", "status": "PASS", "required": true, "detail": "dataset is private"}],
+ "blockers": [], "content_validation": "not_performed", "content_verified": false,
+ "model_ready": false, "gpu_job_started": false}
+```
+Failure (exit 1), shortened from the real run of 2026-12-07:
+```json
+{"result": "failed", "metadata_valid": false,
+ "checks": [{"id": "access", "status": "FAIL", "code": "not_found_or_forbidden",
+             "hint": "... run `kaggle datasets list -m` and compare the owner/slug, and check the upload finished"}],
+ "content_validation": "not_performed", "model_ready": false, "gpu_job_started": false}
+```
+
+### 18.7 Common failures
+| Symptom | Action |
+|---|---|
+| `not_found_or_forbidden` | check the dataset page and `kaggle datasets list -m`; the upload may not have completed, or the slug or account differs |
+| `not_ready` | wait for Kaggle to finish processing |
+| `public_dataset` | make it private |
+| `legacy_manifest`, `bad_structure`, `manifest_*`, `files_mismatch` | rebuild (17.3 step 4) and upload a new version |
+| `timeout`, `cli_error`, `rate_limited` | run again; nothing was started |
+
+**Verification:** 332 worker tests (275 before + 57 new), Engine unit tests and 6 Engine end-to-end tests passed.
