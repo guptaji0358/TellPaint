@@ -1,108 +1,125 @@
-# ChatGPT Image Experience: Cloud Research Pass (2026-12-09)
+# ChatGPT Image Research Refresh (2026-12-09)
 
-**Status:** PARTIALLY VERIFIED. Public product and API facts were checked against live OpenAI pages. Internal architecture remains HYPOTHESIS or UNKNOWN.
-**Scope:** Image generation and editing only. Not a clone of the ChatGPT application.
-**Builds on:** [chatgpt-image-evolution.md](./chatgpt-image-evolution.md), [chatgpt-observable-capabilities.md](./chatgpt-observable-capabilities.md), [chatgpt-api-contracts.md](./chatgpt-api-contracts.md), [UNKNOWN_AND_UNVERIFIED.md](./UNKNOWN_AND_UNVERIFIED.md).
+**Date researched:** 2026-12-09
+**Scope:** Official OpenAI product and API evidence for ChatGPT Images / GPT Image models, checked against the 2026-11-30 REA set.
+**Status:** Research refresh partially complete. Official API model page and 2.5 announcement fetched; Help Center and 2.6 announcement not fetched in full. Research completion is NOT implementation completion.
 
-## 1. Sources and verification
+## 1. Executive summary
 
-| # | Source | Date | Read | Evidence |
-|---|---|---|---|---|
-| S1 | https://openai.com/index/introducing-chatgpt-images-2-5/ | 2026-09-08 (page) | Full | VERIFIED (primary, vendor) |
-| S2 | https://developers.openai.com/api/docs/guides/image-generation | Undated (live) | First ~40k of 144k chars; tail summarised | VERIFIED for quoted lines; tail PARTIAL |
-| S3 | https://deploymentsafety.openai.com/chatgpt-images-2-5/chatgpt-images-2-5.pdf | Metadata conflicts (see §6) | Not decodable by fetch tool | UNVERIFIED. No safety numbers obtained |
-| S4 | https://deploymentsafety.openai.com/chatgpt-images-2-0 (search snippet) | 2026-04-21 (per snippet) | Snippet only | PARTIAL. Describes layered safety: prompt screening, safety reasoning model on inputs, output checks |
-| S5 | https://openai.com/index/gpt-4o-image-generation-system-card-addendum/ | 2025-03-25 | Snippet only | PARTIAL |
-| S6 | https://openai.com/index/new-chatgpt-images-is-here/ and TechCrunch 2025-12-16 coverage | 2025-12 | Snippet only | PARTIAL |
+- The official OpenAI API model page for `gpt-image-2` (snapshot `gpt-image-2-2026-04-21`) is marked **Deprecated**. The 2026-11-30 docs called `gpt-image-2.5` / `gpt-image-2.6-*` the active flagships; that is consistent with newer models existing, but the old docs' lifecycle table is not verified.
+- Official OpenAI image-prompting guide names `gpt-image-2.6-flare` and `gpt-image-2.6-sunburst`, and documents: `quality` (incl. `xhigh`, `max`), `complexity` (`low|medium|high`, default `high`), `size` (multiples of 16, aspect 1:3 to 3:1), `background`, `output_format` (`png|jpeg|webp`; generations also `svg` and `gif`), and `markup` on edits.
+- The OpenAI 2.5 announcement (2026-09-08) describes Flare as default (50% lower latency than GPT-Image-2) and Sunburst as premium, both in the API.
+- Several specifics in the 2026-11-30 REA docs (e.g. "`gpt-image-1` shut down", "`gpt-image-1.5` scheduled deprecation", per-token prices, "< $0.02 per MP" target) were **not verified** in this refresh. They are downgraded to UNVERIFIED (see section 8).
+- Official pricing was not read: the pages point to a pricing page that was not retrieved. Treat any dollar figure as unverified.
+- Official docs do not describe private ChatGPT backend architecture. All architecture statements remain HYPOTHESIS.
 
-Citations in this file are to primary OpenAI pages wherever possible. Secondary coverage (TechRepublic) was used only as a cross-check.
+## 2. Current product capabilities (ChatGPT Images)
 
-## 2. Verified timeline (product and API)
+| Capability | Evidence | Class | Confidence |
+|---|---|---|---|
+| Create images from chat or Images view; add text, details, transparent background | Help Center "Images in ChatGPT" (search snippet) | Verified fact (search-snippet level) | Medium |
+| Edit uploaded or generated images by selecting a region or describing the change in chat | Help Center (search snippet) | Verified fact (snippet) | Medium |
+| Sketch as reference (ChatGPT-side, mobile) | Help Center snippet; OpenAI 2.5 announcement ("Sketch is a new feature ... draw directly in ChatGPT") | Verified fact | Medium |
+| Comments on images in ChatGPT | OpenAI 2.5 announcement (summary read) | Verified fact | Medium |
+| Thinking mode for images on paid plans | Help Center snippet; gpt-image-2 search summary | Verified fact (snippet) | Medium |
+| DALL·E GPT retirement 2026-08-30 | Help Center snippet (one cached version) | Unresolved (single cached version) | Low |
 
-- DALL·E 2 (2022), DALL·E 3 (2023): diffusion-based. Legacy.
-- GPT-4o native image generation (2025-03): system card addendum S5.
-- GPT Image 1.5 (2025-12-16) per S6.
-- ChatGPT Images 2.0 (2026-04-21) per S4.
-- ChatGPT Images 2.5 (2026-09-08) per S1: up to 50% lower generation latency vs 2.0, Sketch, templates, image comments, prompt sharing, multi-turn edits "without degrading image quality over time".
-- The API page (S2) lists GPT-Image-2.6 Sunburst and Flare as a section heading, and the code samples use `gpt-image-2.5-sunburst` / `gpt-image-2.5-flare`. The page never gives an explicit API identifier for 2.6 Sunburst.
+Not yet verified from primary pages: templates, history/variations UI, GIF editing in product, safety/provenance policy page, subject-consistency claims.
 
-**Conflict to resolve before any integration:** model identifiers are inconsistent across pages (2.5 vs 2.6 vs `gpt-image-2`). Treat every identifier as UNVERIFIED until checked against the live models list.
+## 3. Observable user workflows
 
-## 3. Observable capabilities (verified against S1, S2)
+- Text-to-image in chat; iterative conversational editing.
+- Selection-based edit: select a region, describe the change.
+- Sketch + text instruction to produce a rendered image (ChatGPT product; API equivalent is the `markup` overlay, see section 4).
+- Quality / speed choice is exposed at the model level (Flare vs Sunburst), not only as a UI toggle.
 
-- **Generation:** single-prompt generation through the Image API (`generations`); conversational generation through the Responses API, where image generation is a built-in tool.
-- **Editing:** `edits` endpoint, with the Responses API supporting multi-turn editing via `previous_response_id` or image-call item IDs. The `action` parameter (`auto` / `generate` / `edit`) selects the mode. Forcing `edit` with no image in context returns an error.
-- **Markup/sketch:** the first input image can carry a markup layer. Additional images act as references. Markup and mask cannot be combined.
-- **Masks:** prompt-based masking. The mask must carry an alpha channel and match the image's format and size. The page states masking is "entirely prompt-based", which suggests the mask is a region hint, not a pixel-exact inpainting guarantee (inference).
-- **Sizes:** recommended 1024×1024, 1536×1024, 1024×1536. Custom sizes allowed for 2.5/2.6 models, with width and height as multiples of 16, aspect ratio between 1:3 and 3:1, and total pixels 655,360 to 8,294,400. Above 2560×1440 is marked experimental.
-- **Quality:** Sunburst/Flare support `low`, `medium`, `high`, `xhigh`, `max`, `auto`. `gpt-image-2` supports `low`, `medium`, `high`, `auto`.
-- **Complexity:** field with `low`/`medium`/`high`, default `high` if omitted.
-- **Streaming:** `partial_images` 0–3. Each partial image costs 100 extra output tokens.
-- **Output:** default PNG; JPEG and WebP available. `output_compression` applies to JPEG/WebP. Transparent backgrounds require PNG or WebP. SVG and animated GIF are mentioned with restrictions.
-- **Moderation:** `auto` (default) or `low`.
-- **Limits:** API Organization Verification required. Complex prompts may take up to 2 minutes. The page states the model "can still struggle with precise text placement and clarity".
-- **Model roles (verbatim):** Sunburst for "workflows where editing precision matters most"; Flare for "fast, high-quality everyday image generation".
+## 4. Official API capabilities and limitations
 
-## 4. Publicly documented architecture
+Source: OpenAI image-prompting guide (`developers.openai.com/api/docs/guides/image-prompting`), read verbatim for the first ~40k characters; remainder summarised by a subagent and marked summary-only.
 
-- **Verified:** The Responses API separates a mainline reasoning or chat model (for example `gpt-6.2-astra` in samples) from the image tool's model. This is an API-level orchestration pattern: the mainline model plans and routes, and the image model renders.
-- **Verified:** Safety layers are described as prompt screening, input monitoring, and output checks (S1, S4), plus C2PA metadata and invisible watermarking (S1).
-- **Not verified:** Whether the mainline model rewrites prompts, decomposes requests, or chooses between generate and edit internally. The `action` parameter implies a router exists, but its internals are not documented.
-
-## 5. Technical reconstruction (HYPOTHESIS, not verified)
-
-1. A mainline LLM interprets the request, tracks conversation state, and resolves references to earlier images (H, high confidence on the role, low on the mechanism).
-2. A native multimodal image model conditions on text, reference images, and optional markup/mask, then decodes an image (H, medium confidence; "native multimodal" is the label used in the REA evolution doc and in public coverage, not a confirmed architecture).
-3. Edits are performed by re-conditioning on the previous image in context rather than by a separate inpainting pipeline (H, low confidence). Consistent with the "without degrading image quality" claim, but unconfirmed.
-4. Output passes safety classification and provenance tagging (C2PA + watermark) before delivery (verified as a product claim; exact placement in the pipeline is H).
-
-What OpenAI does not publish: parameter counts, training data, latent representation, tokenization of image output, and the fraction of work done by a separate VLM versus the generator.
-
-## 6. Conflicts and unresolved items
-
-- **System card date conflict:** the PDF at S3 has metadata titled "ChatGPT Images 2.0 System Card" with a creation date of 2025-12-17, while the 2.5 announcement is dated 2026-09-08. Either the metadata is stale or the document is a different artifact. Do not cite safety numbers from it until verified by a text-readable copy. The search snippet's per-category numbers (~1.09% / 1.41% / 1.64%) are UNVERIFIED.
-- **Model identifiers:** 2.5 vs 2.6 in samples. Action: check the live models endpoint before use.
-- **Existing REA doc** (`chatgpt-image-evolution.md`) lists `gpt-image-2.6-flare` and `sunburst` as "Nov 2026" and 2.5 as "Sep 2026". Dates for 2.6 are not confirmed by this pass. That doc should be marked PARTIALLY VERIFIED.
-- Internal architecture, training data, and infrastructure (serving, batching, GPU) are UNKNOWN. This pass did not and cannot verify them, and no proprietary detail is claimed.
-
-## 7. REA reuse map
-
-| ChatGPT capability (public) | Existing REA coverage | Gap |
+| Item | Documented | Class |
 |---|---|---|
-| Single-prompt generation, sizes, quality tiers | `06-capabilities-and-features/generation-capabilities-matrix.md` | Map quality tiers onto TellPaint's step/quality budget |
-| Mask / region edits | `06-capabilities-and-features/editing-operations-and-models.md`; SAM 2.1, BiRefNet, LaMa, BrushNet candidates in REA | Prompt-based masking has no REA entry; needs a decision on whether region hints are sufficient |
-| Multi-turn editing without drift | `05-model-orchestration/MODEL_ORCHESTRATION_STRATEGY.md` | No explicit "re-condition on previous output" evaluation in REA |
-| Sketch / markup as visual guide | Not covered | New component: markup-to-control-signal (candidate: ControlNet-style conditioning, to be researched) |
-| Reference images, multi-image | `04-models-and-ai/text-and-vision-encoders.md`, IP-Adapter in training notes | Multi-reference limit and identity preservation evaluation missing |
-| Provenance (C2PA, watermark) | `08-security-and-compliance/commercial-licensing-matrix.md`, `safety-security-and-privacy.md` | Watermark tooling not evaluated |
-| Output formats (PNG/JPEG/WebP, transparency) | Partly covered in `end-to-end-generation-and-editing-flow.md` | Transparent-background path needs a check |
-| Comments on images / region feedback | Not covered | UI and data model gap |
+| Model IDs | `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`; `gpt-image-2` (deprecated page status) | Verified fact |
+| Endpoints | `v1/images/generations`, `v1/images/edits`; Batch supported; Chat Completions/Responses/Realtime **not** supported for `gpt-image-2` model page | Verified fact (model page) |
+| `quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | Verified fact |
+| `complexity` | `low`, `medium`, `high` (default `high`) | Verified fact |
+| `size` | `auto` or e.g. `1024x1024`, `1536x1024`, `1024x1536`; custom multiples of 16, aspect 1:3 to 3:1 (e.g. `1536x864`) | Verified fact |
+| `background` | `auto`, `opaque`, `transparent` | Verified fact |
+| `output_format` | `png`, `jpeg`, `webp`; generations also `svg` and `gif`; `output_compression` only JPEG/WebP | Verified fact |
+| SVG output | `output_format="svg"`, `n=1`; omit `stream`, `partial_images`, `output_compression` | Verified fact |
+| Animated GIF | `output_format="gif"`, `frame_count`, `frame_duration_ms` (summary-only detail for limits) | Verified fact (names); limits unverified |
+| Markup-guided edit | `markup` field on `POST /v1/images/edits`: transparent PNG overlay, same pixel size as first input; applies only to first image | Verified fact |
+| Masks | Guide links "editing with a mask"; mask format not read verbatim | Unresolved |
+| Multi-image input | Role assignment, numbered inputs (examples) | Verified fact (examples) |
+| `input_fidelity` | Omit on edits for 2.6; GPT-Image-2 inputs always high fidelity (summary) | Verified fact (2.6); summary-only (2) |
+| Streaming / partial images | Not in the read text | Unresolved |
+| Limitations | "A drawn checkerboard is not transparency."; `reasoning.summary` not supported on 2.6; higher quality "doesn't guarantee a better result" | Verified fact |
+| Pricing | Pages say "see pricing"; no numbers retrieved | Unresolved |
 
-## 8. TellPaint mapping and gaps
+Conflict: the OpenAI 2.5 blog calls Flare the default and Sunburst "premium"; the guide calls Flare "the smaller model" and Sunburst "the base model", and the guide uses "2.6" where the blog says "2.5". Recorded as a conflicting claim (section 8); not resolved.
 
-Based on the existing `tellpaint-app` layout (`engine`, `worker`, `docs/FLUX2_READINESS.md`), the main gaps versus the observable ChatGPT experience are:
+## 5. Technical architecture evidence
 
-1. No sketch or markup input path (gap: high user-visible impact).
-2. No conversation state that re-conditions on the previous output for multi-turn edits (gap: core).
-3. No per-image comment or region-feedback model (gap: medium).
-4. No quality-tier mapping that mirrors `low`–`max` (gap: low, configuration only).
-5. Provenance tagging (C2PA) not implemented (gap: compliance-relevant).
+- No official OpenAI document describes the internal architecture of ChatGPT Images or the GPT Image models.
+- Official docs only expose parameters and endpoints. Any statement about AR vs diffusion, KV-cache reuse across turns, or detokenizer design is **HYPOTHESIS** (see `chatgpt-backend-hypotheses.md`). Not independently verified.
 
-I did not inspect the `tellpaint-app` code in depth in this pass. Treat the mapping above as a checklist to verify against code, not as a confirmed implementation status.
+## 6. Verified facts versus hypotheses
 
-## 9. Prioritized roadmap (research only, no GPU)
+- VERIFIED (official page read): model IDs, parameter set, endpoint support, SVG/GIF/markup options, deprecation status of `gpt-image-2`.
+- VERIFIED (official announcement): Images 2.5 date 2026-09-08; Flare/Sunburst roles as marketed.
+- PARTIALLY VERIFIED (secondary aggregators only): 2.6 Sunburst release 2026-11-04; "50% faster" for 2.6; Flare at low quality ~6 s.
+- HYPOTHESIS: all private-backend architecture claims.
+- UNKNOWN: pricing figures, DALL·E retirement date, `gpt-image-1` shutdown date.
 
-1. Resolve model identifiers and the system-card conflict (live API models list; text-readable system card). Owner: research.
-2. Verify TellPaint multi-turn edit state handling in `tellpaint-app/worker` and `engine` (read-only inspection).
-3. Research markup-to-conditioning options and evaluation (SAM 2.1 and ControlNet family) against REA candidates.
-4. Add multi-turn drift and identity-preservation metrics to `07-performance-and-optimization/evaluation-and-benchmarks.md`.
-5. Design C2PA provenance tagging in the output stage; evaluate licensing against `commercial-licensing-matrix.md`.
+## 7. Source register
 
-No implementation is proposed in this pass. Per the mission's authorization rules, no GPU jobs, model downloads, commits, or pushes were performed.
+| # | Title | URL | Publisher | Date | Researched | Confidence | Class |
+|---|---|---|---|---|---|---|---|
+| S1 | GPT-Image-2 model page | https://developers.openai.com/api/docs/models/gpt-image-2 | OpenAI | no date on page | 2026-12-09 | High | Verified |
+| S2 | Introducing ChatGPT Images 2.5 | https://openai.com/index/introducing-chatgpt-images-2-5/ | OpenAI | 2026-09-08 | 2026-12-09 | High | Verified |
+| S3 | Image prompting guide | https://developers.openai.com/api/docs/guides/image-prompting | OpenAI | no date (read ~40k chars verbatim) | 2026-12-09 | High (verbatim part) / Medium (summary part) | Verified |
+| S4 | Images in ChatGPT (Help Center) | https://help.openai.com/en/articles/11084440-images-chatgpt | OpenAI | multiple cached versions | 2026-12-09 | Medium (search snippet only) | Verified (snippet) |
+| S5 | Introducing gpt-image-2 (community) | https://community.openai.com/t/introducing-gpt-image-2-available-today-in-the-api-and-codex/1379479 | OpenAI community | 2026-04-21 (per secondary reports) | 2026-12-09 | Medium | Partially verified |
+| S6 | GPT Image 2.5 Flare & Sunburst on Vercel AI Gateway | https://vercel.com/changelog/gpt-image-2-5-flare-and-sunburst-now-available-on-ai-gateway | Vercel | not read | 2026-12-09 | Low (search snippet) | Secondary |
+| S7 | Artlist GPT Image 2 family | https://help.artlist.io/hc/en-us/articles/39018863931165-GPT-Image-2-Family | Artlist | updated 2026-11-08 | 2026-12-09 | Low | Secondary |
 
-## 10. Open questions
+Secondary aggregators (openrouter, productbuilder, zenmux, runware) were seen in search results and are NOT relied on for any claim above.
 
-- Is the mainline model in the Responses API a prompt rewriter, or only a router?
-- Does masking use a separate segmentation step, or is it fully prompt-conditioned?
-- What is the actual identifier for 2.6 Sunburst?
-- Is the 2.0 system card metadata date an artifact of re-publication?
+## 8. Conflicting and outdated claims
+
+| Claim in 2026-11-30 REA | Status now | Action |
+|---|---|---|
+| `gpt-image-2.5`, `gpt-image-2.6-flare/sunburst` are "Active Flagship" | Model IDs confirmed for 2.6 (official guide). Lifecycle not confirmed | Keep; mark lifecycle UNVERIFIED |
+| `gpt-image-1` "shut down" | No primary source read | UNVERIFIED |
+| `gpt-image-1.5` "scheduled deprecation" | No primary source read | UNVERIFIED |
+| `gpt-image-2` absent from lifecycle | Official page lists `gpt-image-2` as Deprecated | Conflict: correct in the new doc |
+| Flare = fast, Sunburst = detail (REA) vs official roles | Consistent in role, but blog ("default/premium") vs guide ("smaller/base") disagree on which is default | UNRESOLVED |
+| Per-token prices ($5/$8/$30 per 1M) | Not verified from OpenAI pricing page | UNVERIFIED |
+| Output formats include `svg` and `gif` for generation | Confirmed (official guide) | Confirmed |
+| "Native SVG vector output" as parity gap | Confirmed as an API option; quality unknown | Keep, add evidence |
+
+## 9. Unresolved questions
+
+1. Exact lifecycle/retirement dates for `gpt-image-1`, `gpt-image-1.5`, `gpt-image-2`.
+2. Official pricing per image by quality/size (pricing page not read).
+3. Mask format and mask semantics on the edits endpoint.
+4. Streaming and partial-image behaviour.
+5. Which of Flare/Sunburst is the default for the API (blog vs guide conflict).
+6. ChatGPT product: Help Center current version (2.0 vs 2.5 vs 2.6 text conflicts across cached copies).
+7. Safety/provenance policy page not read (C2PA, content restrictions).
+
+## 10. Implications for TellPaint
+
+- Official API surface gives a reference for TellPaint's operation schema: generation with quality/size/background/format; masked/markup edits; SVG and GIF as output types. TellPaint currently has none of SVG or GIF output.
+- The `markup` overlay is a concrete, documentable UX primitive for TellPaint's sketch-guided edit; it can map to an overlay input in a future `image.*` operation.
+- Any TellPaint cost target based on the unverified $/image numbers must be re-derived once pricing is read.
+- Keep TellPaint's pixel-locked local-edit positioning (ADR-004): OpenAI's own docs state input images are re-synthesised by the model; no official source claims pixel-locked edits.
+
+## 11. Recommended implementation priorities (research view, not implementation status)
+
+1. Define TellPaint's `image.generate` / `image.edit` schema against the verified parameter set (quality, size, background, output_format).
+2. Treat the markup-overlay edit as a candidate first UX workflow.
+3. Read the OpenAI pricing and Help Center pages before any cost model is written.
+4. Keep SVG/GIF out of the first slice unless a local vectoriser/motion path is chosen.
+
+Research status: **research refresh partial**; implementation status: **not started for these features**.
