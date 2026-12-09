@@ -48,3 +48,12 @@ def test_worker_path_params_match_spec():
     assert list(PATH_PARAMS) == SPEC["path_params"]
 
 
+@requires_engine
+def test_engine_ops_equal_canonical_spec():
+    ops = engine_ops()
+    assert set(ops) == set(ENGINE_OPS_SPEC)
+    tiers = SPEC["tiers"]
+    for op_id, op in ENGINE_OPS_SPEC.items():
+        assert ops[op_id]["tier"] == tiers[op["tier"]], op_id
+        assert ops[op_id]["required"] == op["engine_required"], op_id
+
