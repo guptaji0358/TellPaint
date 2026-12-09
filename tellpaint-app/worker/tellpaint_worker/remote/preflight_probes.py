@@ -16,10 +16,10 @@ from pathlib import Path
 MARK = "TP_PROBE "
 
 
-def _meminfo_gib() -> float | None:
+def _meminfo_gib(field: str = "MemTotal") -> float | None:
     try:
         for line in open("/proc/meminfo"):
-            if line.startswith("MemTotal:"):
+            if line.startswith(field + ":"):
                 return round(int(line.split()[1]) / 2**20, 1)
     except OSError:
         pass
@@ -48,6 +48,7 @@ def hardware() -> dict:
     out = {"python": platform.python_version(), "abi": f"cp{sys.version_info[0]}{sys.version_info[1]}",
            "platform": platform.platform(), "ram_gib": _meminfo_gib(),
            "disk_free_gib": round(shutil.disk_usage(os.getcwd()).free / 2**30, 1), "nvidia_smi": _nvidia_smi(),
+           "ram_available_gib": _meminfo_gib("MemAvailable"), "cpu_count": os.cpu_count(), "cpu": platform.processor(),
            "torch": None, "torch_cuda": None, "cuda_available": False, "arch_list": [], "gpus": []}
     try:
         import torch
@@ -114,7 +115,56 @@ def weights() -> dict:
     return core.validate_dataset(Path(os.environ["TELLPAINT_FLUX2_KLEIN_DIR"]))
 
 
-PROBES = {"hardware": hardware, "imports": imports, "model": model, "weights": weights}
+def packages() -> dict:
+    """Installed distributions; the first one on sys.path wins, as it would on import."""
+    from importlib import metadata
+    out: dict[str, str] = {}
+    for d in metadata.distributions():
+        name = (d.metadata["Name"] or "").lower().replace("_", "-").replace(".", "-")
+        if name:
+            out.setdefault(name, d.version)
+    return out
+
+
+def cuda_libs() -> dict:
+    """Are the CUDA driver library and torch's cuDNN usable? Loads libraries; allocates no model."""
+    import ctypes
+    out: dict = {"libraries": {}}
+    for name in ("libcuda.so.1", "libnvidia-ml.so.1"):
+        try:
+            ctypes.CDLL(name)
+            out["libraries"][name] = "ok"
+        except OSError as e:
+            out["libraries"][name] = str(e)[:200]
+    try:
+        import torch
+        out.update(torch_cuda=torch.version.cuda, cudnn=torch.backends.cudnn.version())
+    except Exception as e:  # noqa: BLE001
+        out["torch_error"] = repr(e)[:300]
+    return out
+
+
+def components() -> dict:
+    """Load ONLY the tokenizer and the scheduler config, offline. No model weights."""
+    root = Path(os.environ["TELLPAINT_FLUX2_KLEIN_DIR"])
+    out: dict = {}
+    try:
+        from transformers import AutoTokenizer
+        tok = AutoTokenizer.from_pretrained(str(root / "tokenizer"), local_files_only=True)
+        out["tokenizer"] = {"ok": len(tok("a red apple")["input_ids"]) > 0, "class": type(tok).__name__}
+    except Exception as e:  # noqa: BLE001
+        out["tokenizer"] = {"ok": False, "error": repr(e)[:500]}
+    try:
+        from diffusers import FlowMatchEulerDiscreteScheduler as Scheduler
+        out["scheduler"] = {"ok": True, "class": type(Scheduler.from_pretrained(
+            str(root), subfolder="scheduler", local_files_only=True)).__name__}
+    except Exception as e:  # noqa: BLE001
+        out["scheduler"] = {"ok": False, "error": repr(e)[:500]}
+    return out
+
+
+PROBES = {"hardware": hardware, "imports": imports, "model": model, "weights": weights, "packages": packages,
+          "cuda_libs": cuda_libs, "components": components}
 
 if __name__ == "__main__":
     print(MARK + json.dumps(PROBES[sys.argv[1]]()), flush=True)

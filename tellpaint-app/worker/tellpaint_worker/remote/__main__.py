@@ -1,6 +1,6 @@
-"""Small admin CLI. Never prints credentials; only ``preflight submit`` can start a remote session from here.
+"""Small admin CLI. Never prints credentials; only ``preflight submit`` and ``validate submit`` start a GPU check here.
 
-    python -m tellpaint_worker.remote doctor | preflight ... | train-noop-test [--workspace DIR]
+    python -m tellpaint_worker.remote doctor | preflight ... | validate ... | train-noop-test [--workspace DIR]
     python -m tellpaint_worker.remote authorize KEY --state-dir DIR --approve-gpu-quota   # allow ONE run of one request
     python -m tellpaint_worker.remote reconcile list --state-dir DIR
     python -m tellpaint_worker.remote reconcile clear KEY --state-dir DIR --confirm-no-active-run
@@ -77,6 +77,9 @@ def main(argv: list[str]) -> int:
         if cmd == "preflight":  # Kaggle only; see preflight_cli (starts nothing without explicit approval)
             from .preflight_cli import main as preflight
             return preflight(argv[2:], cfg)
+        if cmd == "validate":  # Kaggle only; see validation_cli (starts nothing without explicit approval)
+            from .validation_cli import main as validation
+            return validation(argv[2:], cfg)
         if cmd == "loadtest":  # Task 15 Kaggle load test; see loadtest_cli (starts nothing without two explicit grants)
             from .loadtest_cli import main as loadtest
             return loadtest(argv[2:], cfg)
@@ -100,7 +103,7 @@ def main(argv: list[str]) -> int:
             res = run_training(prov, cfg, ws, TrainingSpec("noop-test", {"steps": 3}))
             print(json.dumps(res))
             return 0
-        print("usage: python -m tellpaint_worker.remote doctor|train-noop-test|preflight|authorize|reconcile", file=sys.stderr)
+        print("usage: python -m tellpaint_worker.remote doctor|train-noop-test|preflight|validate|authorize|reconcile", file=sys.stderr)
         return 2
     except TellPaintError as e:
         print(json.dumps({"error": e.to_dict()}))

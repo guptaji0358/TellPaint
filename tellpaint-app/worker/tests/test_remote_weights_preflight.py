@@ -20,8 +20,10 @@ REF = "robinlab/af-flux2-klein-4b"
 class WeightsCli:
     """Answers the read-only dataset commands from a local prepared folder."""
 
-    def __init__(self, ds: Path, status=(0, "ready"), private=True, listing=None, fail: dict | None = None):
+    def __init__(self, ds: Path, status=(0, "ready"), private=True, listing=None, fail: dict | None = None,
+                 info: dict | None = None):
         self.ds, self.status, self.private, self.calls, self.fail = ds, status, private, [], fail or {}
+        self.info = info or {}
         self.listing = listing if listing is not None else {
             f: (ds / f).stat().st_size for f in core.list_files(ds) if f != core.DATASET_METADATA}
 
@@ -36,10 +38,13 @@ class WeightsCli:
         elif cmd == "datasets metadata":
             dest = Path(args[args.index("-p") + 1])
             dest.mkdir(parents=True)
-            body = {} if self.private is None else {"isPrivate": self.private}
+            # shape written by Kaggle CLI 2.2.5, observed on a real private dataset
+            info = {"datasetId": 1, "datasetSlug": "af-flux2-klein-4b", "ownerUser": "robinlab", "isPrivate": self.private,
+                    "title": "af-flux2-klein-4b", "licenses": [{"name": "apache-2.0"}], **self.info}
+            body = {"info": {k: v for k, v in info.items() if v is not None}}
             (dest / core.DATASET_METADATA).write_text(json.dumps(body))
         elif cmd == "datasets files":
-            out = "name,size,creationDate\n" + "\n".join(f"{n},{s},2026-12-07" for n, s in self.listing.items())
+            out = "name,size,creationDate\n" + "\n".join(f"{n},{s},2026-12-07 14:56:17.708000" for n, s in self.listing.items())
         elif cmd == "datasets download":
             name = args[args.index("-f") + 1]
             assert name == core.DATASET_MANIFEST, "only the manifest may ever be downloaded"
@@ -91,11 +96,11 @@ def test_dataset_still_processing_fails(dataset, pin):  # noqa: F811
     assert status_of(inspect(WeightsCli(dataset, status=(0, "running")), pin))["access"] == "FAIL"
 
 
-def test_public_dataset_fails_and_unknown_privacy_is_reported(dataset, pin):  # noqa: F811
+def test_public_or_unknown_privacy_fails_closed(dataset, pin):  # noqa: F811
     res = inspect(WeightsCli(dataset, private=False), pin)
     assert res["result"] == "failed" and status_of(res)["private"] == "FAIL"
     res = inspect(WeightsCli(dataset, private=None), pin)
-    assert res["result"] == "metadata_ok" and status_of(res)["private"] == "SKIP"
+    assert res["result"] == "failed" and status_of(res)["private"] == "FAIL"
 
 
 @pytest.mark.parametrize("edit,word", [
