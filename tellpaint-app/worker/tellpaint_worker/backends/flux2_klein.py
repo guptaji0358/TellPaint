@@ -1,38 +1,38 @@
 """FLUX.2 [klein] 4B text-to-image via diffusers (``Flux2KleinPipeline``).
 
-STATUS: UNVALIDATED. The call signature was checked against the diffusers docs (Context7,
-pipeline_flux2_klein.py) and the adapter is covered by mocked tests, but it has NEVER been executed
-against real weights (no GPU / weights on the dev machine). ``validated`` stays False until a measured
-run (scripts/validate_flux2.py) is reviewed; while False the registry never auto-selects it and an
-explicit request needs ``allow_unvalidated=true``.
+STATUS: UNVALIDATED. The call signature was checked against the diffusers docs and source and the adapter is
+covered by mocked tests, but it has NEVER been executed against real weights (no GPU / weights on the dev
+machine). ``validated`` stays False until a measured run (scripts/validate_flux2.py) is reviewed; while False
+the registry never auto-selects it and an explicit request needs ``allow_unvalidated=true``.
 
-Never downloads: loads only from TELLPAINT_FLUX2_KLEIN_DIR or an existing local HF-cache snapshot,
-with ``local_files_only=True`` and HF_HUB_OFFLINE forced on. There is no fallback to any other model.
+Layout: model constants live in ``flux2_klein_config``; host probes live in ``resources``; this module holds only
+the adapter logic. Never downloads: loads only from TELLPAINT_FLUX2_KLEIN_DIR or an existing local HF-cache
+snapshot, with ``local_files_only=True`` and HF_HUB_OFFLINE forced on. No fallback to any other model.
 """
 from __future__ import annotations
 
 import importlib.util
 import json
+import logging
 import os
 import threading
+import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
+from .. import resources
 from ..backend import OpContext, OpResult
 from ..errors import BackendUnavailable, ValidationError
+from .flux2_klein_config import (  # re-exported: tests and tooling import these names from this module
+    DEFAULT_GUIDANCE, DEFAULT_HEIGHT, DEFAULT_STEPS, DEFAULT_WIDTH, DIM_MAX, DIM_MIN, DIM_MULTIPLE, ENV_MIN_RAM,
+    ENV_MIN_VRAM, ENV_WEIGHTS_DIR, MAX_GUIDANCE, MAX_IMAGES, MAX_STEPS, REPO_ID, thresholds_from_env, validate_limits)
 
-REPO_ID = "black-forest-labs/FLUX.2-klein-4B"
+ENV_MIN_VRAM_NAME, ENV_MIN_RAM_NAME = ENV_MIN_VRAM, ENV_MIN_RAM
 
-# Limits enforced before any model work. Dimensions must be divisible by vae_scale_factor*2 (=16 for
-# the 8x VAE; diffusers only *warns and resizes* otherwise, which would silently change the output size).
-DIM_MULTIPLE, DIM_MIN, DIM_MAX = 16, 256, 2048
-MAX_IMAGES = 4
-MAX_STEPS = 50
-MAX_GUIDANCE = 20.0
-DEFAULT_STEPS = 4        # HF model card snippet: num_inference_steps=4 (pipeline default is 50); not yet run here
-DEFAULT_GUIDANCE = 1.0   # model card snippet: guidance_scale=1.0 (pipeline default 4.0). model_index.json has
-                         # is_distilled=true and diffusers only *warns* and ignores guidance_scale>1 for distilled models
+log = logging.getLogger("tellpaint.worker.flux2_klein")
+PACKAGES = ("torch", "diffusers", "transformers", "accelerate")
 
 
 def _hub_cache() -> Path:
@@ -44,9 +44,8 @@ def _hub_cache() -> Path:
 def missing_components(d: Path) -> list[str]:
     """Names of snapshot parts absent from ``d`` (empty list = complete). Reads only small JSON files.
 
-    A snapshot copied to another machine can be partial; checking model_index.json alone would pass it and
-    fail late inside from_pretrained. Checks: each non-null component dir listed in model_index.json is a
-    non-empty dir, and every shard named by a ``*.safetensors.index.json`` weight_map exists.
+    Checks each non-null component dir listed in model_index.json is a non-empty dir, and every shard named by a
+    ``*.safetensors.index.json`` weight_map exists. A partial copy must not pass and fail late in from_pretrained.
     """
     idx = d / "model_index.json"
     if not d.is_dir() or not idx.is_file():
@@ -78,7 +77,7 @@ def _complete(d: Path) -> bool:
 
 
 def _local_model_dir() -> str | None:
-    env = os.environ.get("TELLPAINT_FLUX2_KLEIN_DIR")
+    env = os.environ.get(ENV_WEIGHTS_DIR)
     if env:
         return env if _complete(Path(env)) else None  # explicit dir that is incomplete => unavailable
     repo = _hub_cache() / ("models--" + REPO_ID.replace("/", "--"))
@@ -117,7 +116,7 @@ def validate_params(p: dict) -> dict:
     prompt = p.get("prompt")
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValidationError("flux2: prompt must be a non-empty string")
-    w, h = _int(p, "width", 1024), _int(p, "height", 1024)
+    w, h = _int(p, "width", DEFAULT_WIDTH), _int(p, "height", DEFAULT_HEIGHT)
     for name, v in (("width", w), ("height", h)):
         if not (DIM_MIN <= v <= DIM_MAX) or v % DIM_MULTIPLE:
             raise ValidationError(f"flux2: {name} must be a multiple of {DIM_MULTIPLE} in {DIM_MIN}..{DIM_MAX}")
@@ -146,19 +145,85 @@ class Flux2KleinBackend:
     def __init__(self):
         self._pipe = None
         self._dtype_name = None
+        self._device: dict[str, Any] = {}
         self._lock = threading.Lock()
 
+    def _torch_or_none(self):
+        try:
+            return _import_torch()
+        except Exception:
+            return None
+
+    def diagnostics(self) -> dict[str, Any]:
+        """Full readiness report. Read-only: loads no weights, allocates no GPU memory, downloads nothing."""
+        report: dict[str, Any] = {"backend": self.name, "validated": self.validated, "checks": {}, "ok": False,
+                                  "reason": "", "thresholds": None, "resources": None}
+        checks = report["checks"]
+        missing_pkgs = [m for m in PACKAGES if importlib.util.find_spec(m) is None]
+        checks["packages"] = {"ok": not missing_pkgs, "missing": missing_pkgs}
+        if missing_pkgs:
+            report["reason"] = f"python package '{missing_pkgs[0]}' not installed (pip install .[flux2])"
+            return self._finish(report)
+
+        env_dir = os.environ.get(ENV_WEIGHTS_DIR)
+        local = _local_model_dir()
+        incomplete = missing_components(Path(env_dir)) if env_dir and local is None else []
+        checks["weights"] = {"ok": local is not None, "dir": local, "missing": incomplete[:6]}
+        if local is None:
+            gap = f" (TELLPAINT_FLUX2_KLEIN_DIR is incomplete, missing: {', '.join(incomplete[:6])})" if incomplete else ""
+            report["reason"] = ("weights not present locally" + gap +
+                                f" (set {ENV_WEIGHTS_DIR} to a complete snapshot; never auto-downloaded)")
+            return self._finish(report)
+
+        torch = self._torch_or_none()
+        probe = resources.probe(torch)
+        report["resources"] = probe
+        try:
+            thr = thresholds_from_env()
+        except ValidationError as e:
+            report["reason"] = e.message
+            report["checks"]["thresholds"] = {"ok": False, "error": e.message}
+            return self._finish(report)
+        report["thresholds"] = {"min_vram_gib": thr.min_vram_gib, "min_ram_gib": thr.min_ram_gib}
+
+        gpu = probe["gpu"]
+        if not gpu["cuda_available"]:
+            checks["cuda"] = {"ok": False, "error": gpu.get("error")}
+            report["reason"] = "no CUDA GPU (CPU run of the ~13 GB pipeline is not supported; refusing)"
+            return self._finish(report)
+        checks["cuda"] = {"ok": True, "devices": len(gpu["devices"])}
+
+        # VRAM / RAM gates: enforced only on measured values. Unknown values are reported and logged, not blocked.
+        dev0 = gpu["devices"][0] if gpu["devices"] else {}
+        vram = dev0.get("vram_total_gib")
+        vram_ok = vram is None or vram >= thr.min_vram_gib
+        checks["vram"] = {"ok": vram_ok, "total_gib": vram, "min_gib": thr.min_vram_gib,
+                          "measured": vram is not None}
+        ram = probe["ram"]
+        ram_total = ram.get("total_gib")
+        ram_ok = ram_total is None or ram_total >= thr.min_ram_gib
+        checks["ram"] = {"ok": ram_ok, "total_gib": ram_total, "available_gib": ram.get("available_gib"),
+                         "min_gib": thr.min_ram_gib, "measured": ram_total is not None}
+        if not vram_ok:
+            report["reason"] = (f"insufficient VRAM: device 0 has {vram} GiB, configured minimum {thr.min_vram_gib:g} GiB "
+                                f"(override with {ENV_MIN_VRAM_NAME})")
+        elif not ram_ok:
+            report["reason"] = (f"insufficient system RAM: {ram_total} GiB, configured minimum {thr.min_ram_gib:g} GiB; "
+                                f"CPU offload keeps inactive weights in RAM (override with {ENV_MIN_RAM_NAME})")
+        else:
+            report["ok"] = True
+            if vram is None:
+                log.warning("flux2: VRAM not measurable (%s); not enforcing the VRAM gate", gpu.get("error"))
+        return self._finish(report)
+
+    def _finish(self, report: dict[str, Any]) -> dict[str, Any]:
+        report["ok"] = bool(report["ok"]) and not report["reason"]
+        log.info("flux2 availability: ok=%s reason=%s", report["ok"], report["reason"] or "-")
+        return report
+
     def available(self):
-        for m in ("torch", "diffusers", "transformers", "accelerate"):
-            if importlib.util.find_spec(m) is None:
-                return False, f"python package '{m}' not installed (pip install .[flux2])"
-        if _local_model_dir() is None:
-            env = os.environ.get("TELLPAINT_FLUX2_KLEIN_DIR")
-            gap = f" (TELLPAINT_FLUX2_KLEIN_DIR is incomplete, missing: {', '.join(missing_components(Path(env))[:6])})" if env else ""
-            return False, "weights not present locally" + gap + " (set TELLPAINT_FLUX2_KLEIN_DIR to a complete snapshot; never auto-downloaded)"
-        if not _import_torch().cuda.is_available():
-            return False, "no CUDA GPU (CPU run of ~13 GB pipeline is impractical; refusing)"
-        return True, ""
+        rep = self.diagnostics()
+        return rep["ok"], rep["reason"]
 
     def _load(self):
         with self._lock:
@@ -167,15 +232,21 @@ class Flux2KleinBackend:
             os.environ["HF_HUB_OFFLINE"] = "1"  # belt and braces: no network even if a code path ignores local_files_only
             torch = _import_torch()
             dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            path = _local_model_dir()
+            t0 = time.monotonic()
             try:
-                pipe = _import_pipeline_cls().from_pretrained(_local_model_dir(), torch_dtype=dtype,
-                                                              local_files_only=True)
+                pipe = _import_pipeline_cls().from_pretrained(path, torch_dtype=dtype, local_files_only=True)
                 pipe.enable_model_cpu_offload()  # moves submodules to the CUDA device on demand
             except Exception as e:
+                log.error("flux2 load failed from %s: %s", path, e)
                 raise BackendUnavailable(f"failed to load FLUX.2 klein from local files: {e}",
                                          "check the snapshot is complete and diffusers is recent enough for Flux2KleinPipeline") from e
             self._dtype_name = str(dtype).replace("torch.", "")
+            gpu = resources.cuda_devices(torch)
+            self._device = gpu["devices"][0] if gpu["devices"] else {}
             self._pipe = pipe
+            log.info("flux2 loaded in %.1fs dtype=%s device=%s", time.monotonic() - t0, self._dtype_name,
+                     self._device.get("name"))
             return pipe
 
     def run(self, op, ctx: OpContext, inputs):
@@ -184,7 +255,7 @@ class Flux2KleinBackend:
         q = validate_params(ctx.params)  # cheap checks first: bad params never trigger a model load
         ok, why = self.available()
         if not ok:
-            raise BackendUnavailable(why)
+            raise BackendUnavailable(why, "run diagnostics() for the full resource report")
         ctx.check_cancel()
         torch = _import_torch()
         pipe = self._load()
@@ -202,6 +273,7 @@ class Flux2KleinBackend:
                        output_type="pil", callback_on_step_end=on_step)
         except torch.cuda.OutOfMemoryError as e:
             torch.cuda.empty_cache()
+            log.warning("flux2 CUDA OOM at %sx%s x%s", q["width"], q["height"], q["num_images"])
             raise BackendUnavailable("CUDA out of memory during FLUX.2 klein generation",
                                      "lower width/height/num_images or free GPU memory") from e
         images = [np.asarray(im.convert("RGB")) for im in out.images]
@@ -210,4 +282,6 @@ class Flux2KleinBackend:
                                  "seed": q["seed"], "steps": steps, "guidance": q["guidance"],
                                  # distilled pipeline ignores guidance_scale > 1 (diffusers check_inputs warns)
                                  "guidance_ignored": q["guidance"] > 1.0,
-                                 "dtype": self._dtype_name, "model_dir": _local_model_dir()})
+                                 "dtype": self._dtype_name, "model_dir": _local_model_dir(),
+                                 "device": self._device.get("name"),
+                                 "vram_total_gib": self._device.get("vram_total_gib")})
