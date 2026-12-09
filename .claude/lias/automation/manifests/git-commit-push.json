@@ -1,0 +1,23 @@
+{
+  "id": "git-commit-push",
+  "name": "Git commit and push (named paths only)",
+  "version": "1.0.0",
+  "description": "Stage only the named root-relative paths, commit them with the given message plus the attribution line, and push the current branch to origin unless push is false.",
+  "risk": 2,
+  "entry": "python .claude/lias/cli.py automation run git-commit-push --allow-risk 2 --args '<json>'",
+  "input_schema": {
+    "paths": "string, required: comma-separated root-relative files or folders; never empty, never '.'",
+    "message": "string, required: commit subject/body as the user wrote it",
+    "push": "boolean, optional, default true"
+  },
+  "output_schema": {
+    "automation_id": "string",
+    "status": "success | error",
+    "duration_ms": "integer",
+    "result": {"ok": "boolean", "commit": "string|null", "pushed": "boolean", "branch": "string|null"},
+    "error": "object|null"
+  },
+  "timeout_seconds": 120,
+  "working_directory": "repository root",
+  "validation_status": "manual-tested"
+}
