@@ -6,3 +6,5 @@ build/
 *.exe
 *.db
 *.db-*
+# Personal local helper with machine-specific Kaggle paths
+tellpaint-app/check-validation.bat
