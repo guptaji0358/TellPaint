@@ -26,7 +26,9 @@ class Registry:
             ok, why = b.available()
             out.append({"name": b.name, "kind": b.kind, "license": b.license,
                         "operations": list(b.operations), "available": ok, "reason": why,
-                        "validated": bool(getattr(b, "validated", True))})
+                        "validated": bool(getattr(b, "validated", True)),
+                        "checks": b.checks() if hasattr(b, "checks") else None,
+                        "loaded": b.is_loaded() if hasattr(b, "is_loaded") else None})
         return out
 
     def select(self, op: str, backend: str | None = None, allow_test: bool = False, allow_dev: bool = False,
