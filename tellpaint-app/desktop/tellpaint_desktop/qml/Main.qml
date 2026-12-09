@@ -66,7 +66,7 @@ ApplicationWindow {
                 }
 
                 Repeater {
-                    model: ["Generate", "Backends", "Resources"]
+                    model: ["Edit", "Generate", "Backends", "Resources"]
                     delegate: Button {
                         required property int index
                         required property string modelData
@@ -126,6 +126,8 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 currentIndex: win.page
 
+                EditorPage {
+                }
                 GeneratePage {
                     snap: win.snap
                 }
