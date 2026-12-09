@@ -7,7 +7,7 @@ Item {
     id: page
     required property var snap
 
-    readonly property var jobs: page.snap.jobs || []
+    readonly property var jobs: (page.snap.jobs || []).filter(function (j) { return !j.op || j.op === "image.generate" })
     readonly property var job: jobs.length > 0 ? jobs[jobs.length - 1] : null
     readonly property bool jobActive: job !== null && ["queued", "initializing", "loading_model", "ready", "generating"].indexOf(job.state) >= 0
     readonly property var backendNames: page.snap.generateBackends || []
