@@ -70,3 +70,62 @@ def test_capabilities_and_ops(tmp_path):
     assert names["opencv-classical"]["available"] is True
     ops = json.loads(subprocess.run([str(ENGINE), "ops"], capture_output=True, text=True).stdout)
     assert {o["id"] for o in ops["operations"]} >= {"image.generate", "image.inpaint"}
+
+
+def _small_generate(prompt, **top):
+    return {"op": "image.generate", **top, "params": {"prompt": prompt, "allow_test": True,
+                                                       "width": 64, "height": 64, "num_images": 2}}
+
+
+def test_numeric_job_id_runs_without_cancel_file(tmp_path):
+    rc, ev = engine(tmp_path, _small_generate("numeric id", id=7))
+    assert rc == 0, ev
+    assert ev[-1]["event"] == "result" and ev[-1]["id"] == "7"
+
+
+def test_stale_cancel_file_does_not_cancel_new_run(tmp_path):
+    cancel = tmp_path / "cancel.flag"
+    cancel.write_text("1")  # left behind by an earlier invocation that used the same path
+    (tmp_path / "req.json").write_text(json.dumps(_small_generate("fresh run")))
+    p = subprocess.run([str(ENGINE), "run", str(tmp_path / "req.json"), "--workspace", str(tmp_path),
+                        "--python", sys.executable, "--worker-dir", str(ROOT / "worker"),
+                        "--cancel-file", str(cancel)], capture_output=True, text=True, timeout=120)
+    ev = [json.loads(l) for l in p.stdout.splitlines() if l.strip()]
+    assert p.returncode == 0, ev
+    assert ev[-1]["event"] == "result"
+
+
+def test_cancel_targets_job_id_with_quotes_and_backslashes(tmp_path):
+    import time
+    job_id = 'q"uo\\te job'
+    req = {"op": "image.generate", "id": job_id, "params": {
+        "prompt": "cancel escaped", "allow_test": True, "width": 2048, "height": 2048, "num_images": 8}}
+    (tmp_path / "req.json").write_text(json.dumps(req))
+    cancel = tmp_path / "cancel.flag"
+    p = subprocess.Popen([str(ENGINE), "run", str(tmp_path / "req.json"), "--workspace", str(tmp_path),
+                          "--python", sys.executable, "--worker-dir", str(ROOT / "worker"),
+                          "--cancel-file", str(cancel)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    time.sleep(0.5)  # let the job start
+    cancel.write_text("1")
+    out, _ = p.communicate(timeout=120)
+    ev = [json.loads(l) for l in out.splitlines() if l.strip()]
+    assert p.returncode == 3, ev
+    assert ev[-1]["event"] == "error" and ev[-1]["error"]["code"] == "cancelled"
+    assert ev[-1]["id"] == job_id
+
+
+def test_cancel_file_forwards_cancel_to_worker(tmp_path):
+    import time
+    (tmp_path / "req.json").write_text(json.dumps({"op": "image.generate", "params": {
+        "prompt": "cancel me", "allow_test": True, "width": 2048, "height": 2048, "num_images": 8}}))
+    cancel = tmp_path / "cancel.flag"
+    p = subprocess.Popen([str(ENGINE), "run", str(tmp_path / "req.json"), "--workspace", str(tmp_path),
+                          "--python", sys.executable, "--worker-dir", str(ROOT / "worker"),
+                          "--cancel-file", str(cancel)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    time.sleep(0.5)  # let the job start
+    cancel.write_text("1")
+    out, _ = p.communicate(timeout=120)
+    ev = [json.loads(l) for l in out.splitlines() if l.strip()]
+    assert p.returncode == 3, ev
+    assert ev[-1]["event"] == "error" and ev[-1]["error"]["code"] == "cancelled"
+    assert not any(e["event"] == "result" for e in ev)
