@@ -12,8 +12,24 @@ from ...errors import TellPaintError
 from . import core, prepare
 
 
+def _loadtest(args: list[str]) -> int:
+    """Task 15. ``loadtest DIR [--out OUT] [--approve-gpu-quota]``. Without the flag: blocked report, no GPU."""
+    from . import load_test
+    ap = argparse.ArgumentParser(prog="tellpaint_worker.remote.weights loadtest", allow_abbrev=False)
+    ap.add_argument("dir")
+    ap.add_argument("--out", default="model_load_report")
+    ap.add_argument("--approve-gpu-quota", action="store_true", dest="approved")
+    a = ap.parse_args(args)
+    rep = load_test.run(Path(a.dir), a.approved, Path(a.out))
+    print(json.dumps({"overall_status": rep["overall_status"], "blockers": rep["blockers"],
+                      "reports": [str(Path(a.out) / load_test.REPORT_JSON), str(Path(a.out) / load_test.REPORT_TXT)]}, indent=1))
+    return 0 if rep["overall_status"] == "passed" else 1
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="tellpaint_worker.remote.weights", allow_abbrev=False)
+    if len(argv) > 1 and argv[1] == "loadtest":
+        return _loadtest(argv[2:])
     ap.add_argument("cmd", choices=["plan", "check-source", "dataset", "verify"])
     ap.add_argument("dir", nargs="?")
     ap.add_argument("out", nargs="?")

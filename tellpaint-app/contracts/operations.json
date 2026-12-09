@@ -1,0 +1,93 @@
+{
+  "_comment": "ADR-001 canonical operation contract: single source of truth for the Engine (C++) and the Worker (Python). Edit only this file, then run `python contracts/generate_contracts.py`. `--check` (run by tests/test_contract_consistency.py) fails on drift.",
+  "schema_version": 1,
+  "tiers": {
+    "read": 0,
+    "compute": 1,
+    "system": 2
+  },
+  "path_params": [
+    "image",
+    "mask",
+    "out_dir"
+  ],
+  "operations": [
+    {
+      "id": "image.generate",
+      "tier": "compute",
+      "engine_required": [
+        "prompt"
+      ],
+      "worker_required": [
+        "prompt"
+      ],
+      "needs_image": false,
+      "needs_mask": false
+    },
+    {
+      "id": "image.edit",
+      "tier": "compute",
+      "engine_required": [
+        "prompt",
+        "image"
+      ],
+      "worker_required": [
+        "prompt",
+        "image"
+      ],
+      "needs_image": true,
+      "needs_mask": false
+    },
+    {
+      "id": "image.inpaint",
+      "tier": "compute",
+      "engine_required": [
+        "image",
+        "mask"
+      ],
+      "worker_required": [],
+      "needs_image": true,
+      "needs_mask": true
+    },
+    {
+      "id": "image.outpaint",
+      "tier": "compute",
+      "engine_required": [
+        "image"
+      ],
+      "worker_required": [],
+      "needs_image": true,
+      "needs_mask": false
+    },
+    {
+      "id": "image.upscale",
+      "tier": "compute",
+      "engine_required": [
+        "image"
+      ],
+      "worker_required": [],
+      "needs_image": true,
+      "needs_mask": false
+    },
+    {
+      "id": "image.denoise",
+      "tier": "compute",
+      "engine_required": [
+        "image"
+      ],
+      "worker_required": [],
+      "needs_image": true,
+      "needs_mask": false
+    },
+    {
+      "id": "image.adjust",
+      "tier": "compute",
+      "engine_required": [
+        "image"
+      ],
+      "worker_required": [],
+      "needs_image": true,
+      "needs_mask": false
+    }
+  ]
+}

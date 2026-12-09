@@ -89,11 +89,27 @@ def dump_manifest(doc: dict) -> bytes:
     return (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode()
 
 
+def parse_manifest(text: str):
+    """Strict JSON: a repeated key would let one value hide behind another, so it is rejected (ValueError)."""
+    def unique(pairs):
+        doc = dict(pairs)
+        if len(doc) != len(pairs):
+            raise ValueError("duplicate key in the manifest")
+        return doc
+
+    return json.loads(text, object_pairs_hook=unique)
+
+
 def manifest_problems(doc, pin: dict) -> list[str]:
-    """Does a dataset manifest describe exactly the pinned revision? (Says nothing about the files themselves.)"""
-    if not isinstance(doc, dict) or doc.get("schema") != 1 or doc.get("kind") != MANIFEST_KIND:
+    """Does a dataset manifest describe exactly the pinned revision? (Says nothing about the files themselves.)
+
+    Every field except the sha256 of the files the pin identifies by git blob sha1 is fixed by the pin."""
+    if not isinstance(doc, dict) or type(doc.get("schema")) is not int or doc["schema"] != 1 or doc.get("kind") != MANIFEST_KIND:
         return [f"{DATASET_MANIFEST} is not an TellPaint model manifest (schema 1)"]
-    out = []
+    want = build_manifest(pin, dict.fromkeys(pin["files"], ""))
+    out = [f"manifest has an UNEXPECTED field: {k!r}" for k in sorted(set(doc) - set(want))]
+    out += [f"manifest {k!r} does not match the pinned inventory" for k in ("components", "total_bytes")
+            if doc.get(k) != want[k]]
     for key in ("repo_id", "revision", "pipeline_class"):
         if doc.get(key) != pin[key]:
             out.append(f"{'WRONG MODEL' if key == 'repo_id' else 'WRONG ' + key.upper()}: manifest has {doc.get(key)!r}, "
@@ -105,8 +121,11 @@ def manifest_problems(doc, pin: dict) -> list[str]:
     out += [f"manifest lists an UNEXPECTED file: {n}" for n in sorted(set(files) - set(pin["files"]))]
     for n in sorted(set(pin["files"]) & set(files)):
         e, f = files[n], pin["files"][n]
-        if not isinstance(e, dict) or not re.fullmatch(r"[0-9a-f]{64}", str(e.get("sha256", ""))) or e.get("size") != f["size"]:
-            out.append(f"manifest INCOMPLETE or wrong entry for {n} (needs size {f['size']} and a sha256)")
+        if (not isinstance(e, dict) or set(e) != {"component", "size", "sha256"}
+                or not re.fullmatch(r"[0-9a-f]{64}", str(e["sha256"])) or type(e["size"]) is not int or e["size"] != f["size"]
+                or e["component"] != f["component"]):
+            out.append(f"manifest INCOMPLETE or wrong entry for {n} (needs component {f['component']}, size {f['size']} "
+                       "and a sha256)")
         elif f.get("sha256") and e["sha256"] != f["sha256"]:
             out.append(f"manifest sha256 of {n} differs from the pinned revision")
     return out
@@ -169,7 +188,7 @@ def validate_dataset(root: Path, pin: dict | None = None) -> dict:
 
     manifest = None
     try:
-        manifest = json.loads((root / DATASET_MANIFEST).read_text(encoding="utf-8"))
+        manifest = parse_manifest((root / DATASET_MANIFEST).read_text(encoding="utf-8"))
         add("manifest", manifest_problems(manifest, pin), f"{pin['repo_id']} @ {pin['revision']}")
     except (OSError, ValueError):
         add("manifest", [f"{DATASET_MANIFEST} is missing or unreadable: this folder was not prepared with "
