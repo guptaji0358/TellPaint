@@ -1,0 +1,19 @@
+{
+  "id": "git-commit-push",
+  "name": "Commit named paths and push the current branch",
+  "description": "Stages only the named root-relative paths, commits them with the user's message plus the attribution line, and pushes the current branch to origin. Refuses when unrelated files are already staged.",
+  "version": "1.0.0",
+  "risk": 2,
+  "validation_status": "tested",
+  "entry": "automation/scripts/git_commit_push.py",
+  "timeout_seconds": 120,
+  "inputs": {
+    "paths": "string, required: comma-separated root-relative files or folders. Never empty, never '.', no absolute paths, no '..'.",
+    "message": "string, required: the commit message, in the user's own words. The attribution line is appended by the script.",
+    "push": "boolean, optional, default true: set false to commit only."
+  },
+  "output": "JSON {status, result: {ok, commit, pushed, branch, staged}, error, detail}",
+  "attribution": "Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>",
+  "dependencies": ["git"],
+  "cache_policy": "none (state-changing)"
+}
