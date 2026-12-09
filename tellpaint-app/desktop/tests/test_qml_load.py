@@ -55,3 +55,27 @@ def test_snapshot_change_emits_notify(qapp):
     bridge.pumpEvents()
     bridge.refreshBackends()
     assert seen  # backend refresh produces a snapshot notification
+
+
+def test_closing_window_starts_shutdown_instead_of_closing(qapp):
+    bridge, t, c = make([CAPS])
+    engine, warnings = load(bridge, qapp)
+    root = engine.rootObjects()[0]
+    root.close()
+    qapp.processEvents()
+    assert c.shutdown_state() is not None  # onClosing started the non-blocking shutdown
+    import time
+    end = time.monotonic() + 10
+    while not bridge.shutdownDone and time.monotonic() < end:
+        qapp.processEvents()
+        time.sleep(0.01)
+    assert bridge.shutdownDone and warnings == []
+
+
+def test_worker_failure_banner_and_backend_status_render_without_warnings(qapp):
+    bridge, t, c = make([CAPS])
+    t._alive = False
+    bridge.pumpEvents()
+    engine, warnings = load(bridge, qapp)
+    qapp.processEvents()
+    assert warnings == [], warnings
