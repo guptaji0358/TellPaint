@@ -142,6 +142,10 @@ class Flux2KleinBackend:
     license = "Apache-2.0 (HF model card + repo LICENSE.md verified 2026-12-06; model card adds acceptable-use terms)"
     operations = ("image.generate",)
     validated = False  # flip only after a reviewed real-hardware run; see module docstring
+    # Declared minimums, from docs/FLUX2_READINESS.md (vendor figure 13 GB VRAM; ~15 GiB of weights offloaded to RAM).
+    # They are compared only against MEASURED resources; an unmeasured resource never blocks.
+    requirements = {"min_vram_gib": 12.0, "min_ram_gib": 24.0}
+    _PACKAGES = ("torch", "diffusers", "transformers", "accelerate")
 
     def __init__(self):
         self._pipe = None
@@ -159,6 +163,31 @@ class Flux2KleinBackend:
         if not _import_torch().cuda.is_available():
             return False, "no CUDA GPU (CPU run of ~13 GB pipeline is impractical; refusing)"
         return True, ""
+
+    def checks(self) -> dict:
+        """Per-stage status for the UI. Cheap: never loads weights or builds a pipeline."""
+        have_torch = importlib.util.find_spec("torch") is not None
+        missing = [m for m in self._PACKAGES if importlib.util.find_spec(m) is None]
+        out = {"installed": {"ok": have_torch, "detail": "" if have_torch else
+                             "The inference runtime (torch) is not installed (pip install .[flux2])."},
+               "dependencies": {"ok": not missing, "detail": "" if not missing else
+                                "Python packages not installed: " + ", ".join(missing) + " (pip install .[flux2])."}}
+        d = _local_model_dir()
+        out["weights"] = {"ok": d is not None, "detail": "" if d else
+                          "Model weights not present locally (set TELLPAINT_FLUX2_KLEIN_DIR to a complete "
+                          "snapshot; never auto-downloaded)."}
+        if not have_torch:
+            out["hardware"] = {"ok": None, "detail": "Not checked: torch is not installed."}
+        else:
+            try:
+                cuda = bool(_import_torch().cuda.is_available())
+                out["hardware"] = {"ok": cuda, "detail": "" if cuda else "No CUDA GPU available."}
+            except Exception as e:  # noqa: BLE001 - a broken torch install must not break capabilities
+                out["hardware"] = {"ok": None, "detail": f"Not checked: torch import failed ({type(e).__name__})."}
+        out["validation"] = {"ok": bool(self.validated), "detail": "" if self.validated else
+                             "NOT validated on real hardware."}
+        out["initialization"] = {"ok": self._pipe is not None, "detail": "" if self._pipe is not None else "Not loaded."}
+        return out
 
     def _load(self):
         with self._lock:
