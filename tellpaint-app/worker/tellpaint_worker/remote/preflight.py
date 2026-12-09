@@ -104,7 +104,7 @@ def offline_install(root: Path, site: Path, timeout: float = STEP_S) -> dict:
     installed = ks.install(wh, doc, site, runner=lambda *a, **k: subprocess.run(*a, timeout=timeout, **k))
     return {"wheelhouse": str(wh), "wheels": len(doc["files"]), "installed": installed,
             "already_in_image": len(doc["files"]) - len(installed), "provided": provided,
-            "imports": ks.check_imports(site, ["diffusers", "transformers", "accelerate", "safetensors"])}
+            "imports": ks.check_imports(site, ["diffusers", "transformers", "accelerate", "safetensors"], timeout)}
 
 
 def collect(root: Path, site: Path, probe=run_probe, smoke=protocol_smoke, install=offline_install,
