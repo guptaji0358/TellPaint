@@ -13,6 +13,7 @@ from .errors import BackendUnavailable, ValidationError
 # "test" backends need allow_test=True; "dev" (licence-uncleared) backends need allow_dev=True.
 OP_SCHEMAS = {
     "image.generate": {"required": ["prompt"], "needs_image": False, "needs_mask": False},
+    "image.edit": {"required": ["prompt", "image"], "needs_image": True, "needs_mask": False},
     "image.inpaint": {"required": [], "needs_image": True, "needs_mask": True},
     "image.outpaint": {"required": [], "needs_image": True, "needs_mask": False},
     "image.upscale": {"required": [], "needs_image": True, "needs_mask": False},
