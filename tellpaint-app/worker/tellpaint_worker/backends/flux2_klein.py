@@ -160,6 +160,33 @@ class Flux2KleinBackend:
             return False, "no CUDA GPU (CPU run of ~13 GB pipeline is impractical; refusing)"
         return True, ""
 
+    def is_loaded(self) -> bool:
+        """True once weights are resident in this worker process. Never loads anything."""
+        return self._pipe is not None
+
+    def checks(self) -> dict:
+        """Per-check status for the UI. Cheap: no weights are loaded; torch is imported only if installed."""
+        missing = [m for m in ("torch", "diffusers", "transformers", "accelerate") if importlib.util.find_spec(m) is None]
+        out = {"dependencies": {"ok": not missing,
+                                "detail": "torch, diffusers, transformers, accelerate importable" if not missing
+                                else "missing: " + ", ".join(missing) + " (pip install .[flux2])"}}
+        local = _local_model_dir()
+        out["weights"] = {"ok": local is not None,
+                          "detail": f"complete local snapshot: {local}" if local else
+                          "not present locally (set TELLPAINT_FLUX2_KLEIN_DIR; never auto-downloaded)"}
+        if missing:
+            out["hardware"] = {"ok": None, "detail": "not checked: dependencies missing"}
+        else:
+            cuda = bool(_import_torch().cuda.is_available())
+            out["hardware"] = {"ok": cuda, "detail": "CUDA GPU available" if cuda else "no CUDA GPU detected"}
+        out["validation"] = {"ok": bool(self.validated),
+                             "detail": "validated on real hardware" if self.validated else
+                             "NOT validated on real hardware; never selected by default"}
+        out["initialization"] = {"ok": self.is_loaded(),
+                                 "detail": "weights loaded in this worker" if self.is_loaded() else
+                                 "not loaded (loads on first generate)"}
+        return out
+
     def _load(self):
         with self._lock:
             if self._pipe is not None:
@@ -187,7 +214,9 @@ class Flux2KleinBackend:
             raise BackendUnavailable(why)
         ctx.check_cancel()
         torch = _import_torch()
+        ctx.report_phase("loading_model")
         pipe = self._load()
+        ctx.report_phase("ready")
         steps = q["steps"]
 
         def on_step(_pipe, i, _t, kw):
@@ -196,6 +225,7 @@ class Flux2KleinBackend:
             return kw
 
         gen = None if q["seed"] is None else torch.Generator("cpu").manual_seed(q["seed"])
+        ctx.report_phase("generating")
         try:
             out = pipe(prompt=q["prompt"], height=q["height"], width=q["width"], num_inference_steps=steps,
                        guidance_scale=q["guidance"], num_images_per_prompt=q["num_images"], generator=gen,
