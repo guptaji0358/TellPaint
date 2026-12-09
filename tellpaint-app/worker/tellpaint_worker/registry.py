@@ -8,17 +8,11 @@ from .backends.procedural import ProceduralTestBackend
 from .backends.remote_gpu import RemoteGpuBackend
 from .backends.sdxs_onnx import SdxsOnnxBackend
 from .errors import BackendUnavailable, ValidationError
+# Operation schemas come from contracts/operations.json (ADR-001); never edit the generated module by hand.
+from .operations_generated import OP_SCHEMAS
 
 # Preference order per operation: real AI first, then classical, then test-only.
 # "test" backends need allow_test=True; "dev" (licence-uncleared) backends need allow_dev=True.
-OP_SCHEMAS = {
-    "image.generate": {"required": ["prompt"], "needs_image": False, "needs_mask": False},
-    "image.inpaint": {"required": [], "needs_image": True, "needs_mask": True},
-    "image.outpaint": {"required": [], "needs_image": True, "needs_mask": False},
-    "image.upscale": {"required": [], "needs_image": True, "needs_mask": False},
-    "image.denoise": {"required": [], "needs_image": True, "needs_mask": False},
-    "image.adjust": {"required": [], "needs_image": True, "needs_mask": False},
-}
 
 
 class Registry:
