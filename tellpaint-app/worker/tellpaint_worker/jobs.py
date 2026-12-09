@@ -31,6 +31,14 @@ def run_job(reg: Registry, req: dict, progress, check_cancel) -> dict:
         if not params.get("mask"):
             raise ValidationError("missing parameter: mask")
         inputs["mask"] = load_mask(resolve_in_workspace(ws, params["mask"]), inputs["image"].shape[:2])
+    if op == "image.edit":
+        if params.get("mask") not in (None, ""):
+            raise ValidationError("mask-conditioned editing is not supported by image.edit",
+                                  "use image.inpaint (classical, pixel-locked) or remove the mask parameter")
+        refs = params.get("references") or []
+        if not isinstance(refs, list) or len(refs) > 3 or not all(isinstance(r, str) and r for r in refs):
+            raise ValidationError("references must be a list of at most 3 image paths")
+        inputs["references"] = [load_rgb(resolve_in_workspace(ws, r)) for r in refs]
     out_dir = resolve_in_workspace(ws, params.get("out_dir", "outputs"))
     check_cancel()
     res = backend.run(op, OpContext(params, progress, check_cancel, str(ws)), inputs)

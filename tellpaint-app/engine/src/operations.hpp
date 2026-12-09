@@ -19,6 +19,7 @@ struct OpDescriptor {
 inline const std::vector<OpDescriptor>& operations() {
   static const std::vector<OpDescriptor> ops = {
       {"image.generate", Tier::Compute, {"prompt"}},
+      {"image.edit", Tier::Compute, {"prompt", "image"}},
       {"image.inpaint", Tier::Compute, {"image", "mask"}},
       {"image.outpaint", Tier::Compute, {"image"}},
       {"image.upscale", Tier::Compute, {"image"}},
