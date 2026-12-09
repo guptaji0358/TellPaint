@@ -37,3 +37,14 @@ def test_generated_files_match_canonical_spec():
     problems = contract_drift(SPEC)
     assert not problems, "\n".join(problems)
 
+
+def test_worker_schema_is_derived_from_spec():
+    expected = {op["id"]: {"required": op["worker_required"], "needs_image": op["needs_image"],
+                           "needs_mask": op["needs_mask"]} for op in SPEC["operations"]}
+    assert OP_SCHEMAS == expected
+
+
+def test_worker_path_params_match_spec():
+    assert list(PATH_PARAMS) == SPEC["path_params"]
+
+
