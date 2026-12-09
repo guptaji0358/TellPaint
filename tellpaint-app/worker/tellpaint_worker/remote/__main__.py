@@ -77,6 +77,9 @@ def main(argv: list[str]) -> int:
         if cmd == "preflight":  # Kaggle only; see preflight_cli (starts nothing without explicit approval)
             from .preflight_cli import main as preflight
             return preflight(argv[2:], cfg)
+        if cmd == "loadtest":  # Task 15 Kaggle load test; see loadtest_cli (starts nothing without two explicit grants)
+            from .loadtest_cli import main as loadtest
+            return loadtest(argv[2:], cfg)
         if cmd in ("authorize", "reconcile"):
             return _manage(cmd, argv[2:], cfg)
         prov = make_provider(cfg)

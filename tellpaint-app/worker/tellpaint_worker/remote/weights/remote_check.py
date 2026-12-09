@@ -38,6 +38,8 @@ def parse_listing(text: str) -> dict[str, int]:
     head = lines[start].split(",")
     files = {}
     for row in csv.reader(lines[start + 1:]):
+        if not row:
+            continue   # on Windows the CLI ends lines with \r\r\n, which reads back as blank lines
         if len(row) != len(head):
             break   # trailing CLI notices
         size = row[head.index("size")] if "size" in head else ""

@@ -208,3 +208,8 @@ def test_weights_probe_runs_as_a_real_child_process(dataset):  # noqa: F811
     """Real pin, synthetic files: proves the module imports in a child process and fails closed."""
     res = pf.run_probe("weights", pf._env(None, str(dataset)), timeout=120)
     assert res["ok"] is False and res["repo_id"] == make_pin()["repo_id"]
+
+
+def test_file_list_with_windows_blank_lines_is_read_completely():
+    text = "name,size,creationDate\n\nmodel_index.json,446,2026-12-08\n\nvae/config.json,821,2026-12-08"
+    assert remote_check.parse_listing(text) == {"model_index.json": 446, "vae/config.json": 821}

@@ -142,7 +142,12 @@ class Flux2KleinBackend:
     operations = ("image.generate",)
     validated = False  # flip only after a reviewed real-hardware run; see module docstring
 
-    def __init__(self):
+    def __init__(self, dtype: str | None = None):
+        # dtype None keeps the production default (bf16 when CUDA reports support, else fp16).
+        # "float16" forces fp16 with no fallback to bf16 (used by the Task 15 load test only).
+        if dtype not in (None, "float16", "bfloat16"):
+            raise ValidationError(f"flux2: unsupported dtype {dtype!r}")
+        self._dtype_policy = dtype
         self._pipe = None
         self._dtype_name = None
         self._device: dict[str, Any] = {}
@@ -231,7 +236,12 @@ class Flux2KleinBackend:
                 return self._pipe
             os.environ["HF_HUB_OFFLINE"] = "1"  # belt and braces: no network even if a code path ignores local_files_only
             torch = _import_torch()
-            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            if self._dtype_policy == "float16":
+                dtype = torch.float16
+            elif self._dtype_policy == "bfloat16":
+                dtype = torch.bfloat16
+            else:
+                dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
             path = _local_model_dir()
             t0 = time.monotonic()
             try:
