@@ -135,11 +135,44 @@ def validate_params(p: dict) -> dict:
             "guidance": float(g), "seed": seed}
 
 
+MAX_REFERENCES = 3  # extra reference images on image.edit (the pipeline accepts a list; 3 is this adapter's cap)
+EDIT_OP = "image.edit"
+
+
+def validate_edit_params(p: dict, src_hw: tuple[int, int]) -> dict:
+    """Validate image.edit params against the source size. Touches no model.
+
+    Output size defaults to the source size snapped DOWN to the 16-pixel grid, so the output is not
+    silently resized. Mask-conditioned editing is refused: the verified Klein call has no mask argument.
+    """
+    if p.get("mask") not in (None, ""):
+        raise ValidationError("flux2: mask-conditioned editing is not supported by the FLUX.2 klein adapter",
+                              "use image.inpaint (classical, pixel-locked) or remove the mask parameter")
+    src_h, src_w = src_hw
+    for name, v in (("source image width", src_w), ("source image height", src_h)):
+        if not (DIM_MIN <= v <= DIM_MAX):
+            raise ValidationError(f"flux2: {name} {v} is outside {DIM_MIN}..{DIM_MAX}",
+                                  "resize or crop the source image before editing")
+    snap = lambda v: (v // DIM_MULTIPLE) * DIM_MULTIPLE
+    merged = dict(p)
+    merged.setdefault("width", snap(src_w))
+    merged.setdefault("height", snap(src_h))
+    return validate_params(merged)
+
+
+def validate_references(refs) -> list:
+    if refs is None:
+        return []
+    if not isinstance(refs, list) or len(refs) > MAX_REFERENCES:
+        raise ValidationError(f"flux2: references must be a list of at most {MAX_REFERENCES} images")
+    return refs
+
+
 class Flux2KleinBackend:
     name = "flux2-klein-4b"
     kind = "ai"
     license = "Apache-2.0 (HF model card + repo LICENSE.md verified 2026-12-06; model card adds acceptable-use terms)"
-    operations = ("image.generate",)
+    operations = ("image.generate", "image.edit")
     validated = False  # flip only after a reviewed real-hardware run; see module docstring
 
     def __init__(self, dtype: str | None = None):
@@ -262,7 +295,27 @@ class Flux2KleinBackend:
     def run(self, op, ctx: OpContext, inputs):
         if op not in self.operations:
             raise ValidationError(f"{self.name} does not support {op}")
+        if op == EDIT_OP:
+            return self._run_edit(ctx, inputs)
         q = validate_params(ctx.params)  # cheap checks first: bad params never trigger a model load
+        return self._generate(ctx, q, pipe_inputs={}, meta_extra={"op": op})
+
+    def _run_edit(self, ctx: OpContext, inputs):
+        src = inputs.get("image")
+        if src is None:
+            raise ValidationError("flux2: image.edit requires a source image")
+        q = validate_edit_params(ctx.params, src.shape[:2])  # all checks before any model load
+        refs = validate_references(inputs.get("references"))
+        # The source is passed through the pipeline's documented image= argument (list form); the
+        # original input array is never modified.
+        from PIL import Image
+        conditioning = [Image.fromarray(src)] + [Image.fromarray(r) for r in refs]
+        return self._generate(ctx, q, pipe_inputs={"image": conditioning},
+                              meta_extra={"op": EDIT_OP, "edit_mode": "image_conditioned",
+                                          "source": {"width": int(src.shape[1]), "height": int(src.shape[0])},
+                                          "reference_count": len(refs), "mask_used": False})
+
+    def _generate(self, ctx: OpContext, q: dict, pipe_inputs: dict, meta_extra: dict):
         ok, why = self.available()
         if not ok:
             raise BackendUnavailable(why, "run diagnostics() for the full resource report")
@@ -280,18 +333,20 @@ class Flux2KleinBackend:
         try:
             out = pipe(prompt=q["prompt"], height=q["height"], width=q["width"], num_inference_steps=steps,
                        guidance_scale=q["guidance"], num_images_per_prompt=q["num_images"], generator=gen,
-                       output_type="pil", callback_on_step_end=on_step)
+                       output_type="pil", callback_on_step_end=on_step, **pipe_inputs)
         except torch.cuda.OutOfMemoryError as e:
             torch.cuda.empty_cache()
             log.warning("flux2 CUDA OOM at %sx%s x%s", q["width"], q["height"], q["num_images"])
             raise BackendUnavailable("CUDA out of memory during FLUX.2 klein generation",
                                      "lower width/height/num_images or free GPU memory") from e
         images = [np.asarray(im.convert("RGB")) for im in out.images]
-        return OpResult(images, {"backend": self.name, "kind": self.kind, "validated": self.validated,
+        meta = {"backend": self.name, "kind": self.kind, "validated": self.validated,
                                  "warning": "FLUX.2 klein adapter not yet validated on real hardware",
                                  "seed": q["seed"], "steps": steps, "guidance": q["guidance"],
                                  # distilled pipeline ignores guidance_scale > 1 (diffusers check_inputs warns)
                                  "guidance_ignored": q["guidance"] > 1.0,
-                                 "dtype": self._dtype_name, "model_dir": _local_model_dir(),
-                                 "device": self._device.get("name"),
-                                 "vram_total_gib": self._device.get("vram_total_gib")})
+                "dtype": self._dtype_name, "model_dir": _local_model_dir(),
+                "device": self._device.get("name"),
+                "vram_total_gib": self._device.get("vram_total_gib")}
+        meta.update(meta_extra)
+        return OpResult(images, meta)
