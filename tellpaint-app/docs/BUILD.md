@@ -1,16 +1,23 @@
 # Build, run, test (Windows)
 
-Verified on: Windows 11, Python 3.13, MSYS2 g++ 16.2 (ucrt64), no GPU. CMake/MSVC/Qt C++ were NOT available.
+Verified on: Windows 11, Python 3.13, CMake 3.30.5 (Qt-bundled, `C:/Qt/Tools/CMake_64`), Ninja (`C:/Qt/Tools/Ninja`), MSYS2 g++ 16.2 (ucrt64), no GPU. No MSVC. The engine does not link Qt.
 
 ```powershell
-# Worker tests (17)
-cd tellpaint-app/worker; python -I -m pytest -q
-# Engine build + unit tests (g++ on PATH)
-cd ../engine; g++ -std=c++20 -Wall -Wextra tests/engine_tests.cpp -o build/engine_tests.exe; ./build/engine_tests.exe
-g++ -std=c++20 -Wall -Wextra src/main.cpp -o build/tellpaint-engine.exe
-# End-to-end (Engine -> worker, 6 tests)
+# Engine: configure + build with CMake/Ninja (g++ from PATH)
+cd tellpaint-app/engine
+cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/engine_tests.exe        # engine unit tests, prints "engine tests passed"
+
+# Worker tests (275)
+cd ../worker; python -I -m pytest -q
+
+# Engine -> worker integration tests (14: e2e + vertical slice + contract consistency)
 cd ..; python -I -m pytest tests -q
 ```
+
+If `cmake` is not on PATH, use the Qt-bundled copy: `$env:PATH = "C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\Ninja;" + $env:PATH`.
+Integration tests skip automatically when `engine/build/tellpaint-engine.exe` is absent.
 Worker deps: `numpy pillow opencv-python-headless pytest` (already present). Optional `.[flux2]` extra: torch, diffusers, transformers, accelerate (NOT installed).
 
 CLI: `tellpaint-engine ops | capabilities --python PY --worker-dir DIR | run REQ.json --workspace DIR --python PY --worker-dir DIR`
