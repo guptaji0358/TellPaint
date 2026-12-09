@@ -61,6 +61,8 @@ def main() -> int:
         if cmd == "capabilities":
             emit({"event": "capabilities", "backends": reg.describe()})
         elif cmd == "diagnostics":
+            from .resources import resource_snapshot
+
             emit({"event": "diagnostics", "resources": resource_snapshot()})
         elif cmd == "run":
             jid = str(msg.get("id"))

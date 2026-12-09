@@ -71,6 +71,9 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(fk, "_import_pipeline_cls", lambda: FakePipe)
     FakePipe.calls, FakePipe.load_kwargs, FakePipe.offloaded, FakePipe.fail = [], None, False, None
     monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    # Mocked tests must not depend on this host's RAM/VRAM: gates pinned to 0 here, exercised explicitly elsewhere.
+    monkeypatch.setenv("TELLPAINT_FLUX2_MIN_RAM_GIB", "0")
+    monkeypatch.setenv("TELLPAINT_FLUX2_MIN_VRAM_GIB", "0")
     return torch
 
 
@@ -224,3 +227,133 @@ def test_partial_snapshot_is_reported_incomplete(tmp_path):
     assert fk.missing_components(tmp_path) == ["text_encoder/m-2.safetensors"]
     assert not fk._complete(tmp_path)
     assert fk.missing_components(tmp_path / "nope") == ["model_index.json"]
+
+
+# ---------------------------------------------------------------- image.edit (image-conditioned, mocked)
+from tellpaint_worker.backends.flux2_klein import EDIT_OP, MAX_REFERENCES, validate_edit_params  # noqa: E402
+from tellpaint_worker.registry import OP_SCHEMAS  # noqa: E402
+from pathlib import Path  # noqa: E402
+import re  # noqa: E402
+
+
+def _src(h=512, w=768):
+    return np.full((h, w, 3), 90, np.uint8)
+
+
+def edit_ctx(progress=None, cancel=None, **p):
+    p.setdefault("prompt", "make the sky red")
+    return OpContext(p, progress or (lambda s, t: None), cancel or (lambda: None))
+
+
+def test_edit_sends_source_as_conditioning_image_and_snaps_size(env):
+    src = _src(h=500, w=770)  # not on the 16-grid: output must snap DOWN, never resize silently
+    res = Flux2KleinBackend().run(EDIT_OP, edit_ctx(seed=7, steps=2), {"image": src})
+    call = FakePipe.calls[-1]
+    assert isinstance(call["image"], list) and len(call["image"]) == 1
+    assert call["image"][0].size == (770, 500)  # PIL size is (w, h): the source itself, untouched
+    assert (call["height"], call["width"]) == (496, 768)
+    assert call["num_inference_steps"] == 2
+    assert res.images[0].shape == (496, 768, 3)
+    assert src.shape == (500, 770, 3)  # input array not modified
+
+
+def test_edit_passes_references_in_order_and_records_metadata(env):
+    refs = [_src(256, 256), _src(320, 320)]
+    res = Flux2KleinBackend().run(EDIT_OP, edit_ctx(seed=3), {"image": _src(), "references": refs})
+    call = FakePipe.calls[-1]
+    assert [im.size for im in call["image"]] == [(768, 512), (256, 256), (320, 320)]
+    m = res.meta
+    assert m["op"] == EDIT_OP and m["edit_mode"] == "image_conditioned"
+    assert m["reference_count"] == 2 and m["mask_used"] is False
+    assert m["source"] == {"width": 768, "height": 512}
+    assert m["seed"] == 3 and m["validated"] is False and "warning" in m
+
+
+def test_edit_seed_is_propagated_to_generator(env, monkeypatch):
+    seen = []
+    orig = FakeGen.manual_seed
+    monkeypatch.setattr(FakeGen, "manual_seed", lambda self, s: (seen.append(s), orig(self, s))[1])
+    Flux2KleinBackend().run(EDIT_OP, edit_ctx(seed=42), {"image": _src()})
+    assert seen == [42]
+
+
+def test_edit_cancel_mid_generation_propagates(env):
+    n = {"k": 0}
+
+    def cancel():
+        n["k"] += 1
+        if n["k"] > 2:
+            raise Cancelled("stop")
+
+    with pytest.raises(Cancelled):
+        Flux2KleinBackend().run(EDIT_OP, edit_ctx(cancel=cancel, steps=4), {"image": _src()})
+
+
+def test_edit_oom_is_structured_error(env):
+    FakePipe.fail = FakeCuda.OutOfMemoryError("oom")
+    with pytest.raises(BackendUnavailable, match="out of memory"):
+        Flux2KleinBackend().run(EDIT_OP, edit_ctx(), {"image": _src()})
+
+
+@pytest.mark.parametrize("params", [
+    {"prompt": ""},
+    {"prompt": "   "},
+    {"prompt": 5},
+    {"prompt": "x", "steps": 0},
+    {"prompt": "x", "guidance": 99},
+    {"prompt": "x", "seed": -1},
+    {"prompt": "x", "width": 300},
+])
+def test_edit_param_validation_rejects_before_model_load(env, params):
+    with pytest.raises(ValidationError):
+        Flux2KleinBackend().run(EDIT_OP, edit_ctx(**params), {"image": _src()})
+    assert FakePipe.load_kwargs is None and FakePipe.calls == []
+
+
+def test_edit_mask_is_refused_explicitly(env):
+    with pytest.raises(ValidationError, match="mask-conditioned editing is not supported"):
+        validate_edit_params({"prompt": "x", "mask": "m.png"}, (512, 512))
+
+
+def test_edit_source_size_bounds(env):
+    with pytest.raises(ValidationError, match="source image width"):
+        validate_edit_params({"prompt": "x"}, (512, 100))
+    with pytest.raises(ValidationError, match="source image height"):
+        validate_edit_params({"prompt": "x"}, (4096, 512))
+
+
+def test_edit_reference_limit(env):
+    refs = [_src(256, 256)] * (MAX_REFERENCES + 1)
+    with pytest.raises(ValidationError, match="references"):
+        Flux2KleinBackend().run(EDIT_OP, edit_ctx(), {"image": _src(), "references": refs})
+    assert FakePipe.calls == []
+
+
+def test_edit_missing_source_is_validation_error(env):
+    with pytest.raises(ValidationError, match="requires a source image"):
+        Flux2KleinBackend().run(EDIT_OP, edit_ctx(), {})
+
+
+def test_edit_never_selected_by_default_even_when_available(env):
+    reg = Registry([Flux2KleinBackend()])
+    with pytest.raises(BackendUnavailable):
+        reg.select(EDIT_OP)
+
+
+def test_edit_unavailable_without_weights_reports_reason(monkeypatch, tmp_path):
+    monkeypatch.setenv("TELLPAINT_FLUX2_KLEIN_DIR", str(tmp_path))  # empty dir: incomplete snapshot
+    monkeypatch.setattr(fk.importlib.util, "find_spec", lambda m: object())
+    ok, why = Flux2KleinBackend().available()
+    assert ok is False and "weights" in why
+
+
+def test_operation_contract_matches_engine_registry():
+    """Engine (C++) operation ids must equal the worker's OP_SCHEMAS keys: one contract, two projections.
+
+    The engine ids now live in the generated header (ADR-001), so that is the file scanned here.
+    """
+    root = Path(__file__).resolve().parents[2]
+    text = (root / "engine" / "src" / "operations_generated.hpp").read_text(encoding="utf-8")
+    engine_ids = set(re.findall(r'\{"(image\.[a-z]+)",\s*Tier::', text))
+    assert engine_ids == set(OP_SCHEMAS), (engine_ids ^ set(OP_SCHEMAS))
+    assert "image.edit" in OP_SCHEMAS and OP_SCHEMAS["image.edit"]["needs_mask"] is False
