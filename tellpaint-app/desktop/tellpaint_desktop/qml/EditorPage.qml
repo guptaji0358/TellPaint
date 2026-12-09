@@ -21,6 +21,11 @@ Item {
         if (op === "image.adjust") return JSON.stringify({ exposure: expBox.value / 100, contrast: conBox.value / 100,
                                                             saturation: satBox.value / 100, warmth: warmBox.value / 100 })
         if (op === "image.outpaint") return JSON.stringify({ top: padBox.value, bottom: padBox.value, left: padBox.value, right: padBox.value })
+        if (op === "image.edit") {
+            const p = { prompt: promptField.text }
+            if (seedField.text.trim() !== "") p.seed = Number(seedField.text)
+            return JSON.stringify(p)
+        }
         return JSON.stringify({ radius: 3 })
     }
     function run() {
@@ -143,6 +148,15 @@ Item {
                                       textFromValue: function (v) { return (v / 10).toFixed(1) } } }
                         RowLayout { visible: page.op === "image.denoise"; Label { text: "Strength" }
                             SpinBox { id: strengthBox; from: 1; to: 30; value: 5 } }
+                        ColumnLayout {
+                            visible: page.op === "image.edit"; Layout.fillWidth: true
+                            Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: "#5c6373"
+                                    text: "Generative AI edit. Uses the FLUX.2 klein backend, which is NOT validated on real hardware: it runs only once that backend is validated. The mask is not used." }
+                            Label { text: "Prompt" }
+                            TextField { id: promptField; Layout.fillWidth: true; placeholderText: "Describe the edit" }
+                            RowLayout { Label { text: "Seed (optional)" }
+                                        TextField { id: seedField; Layout.fillWidth: true; placeholderText: "random"; inputMethodHints: Qt.ImhDigitsOnly } }
+                        }
                         RowLayout { visible: page.op === "image.outpaint"; Label { text: "Pad px" }
                             SpinBox { id: padBox; from: 1; to: 512; value: 32 } }
                         GridLayout {

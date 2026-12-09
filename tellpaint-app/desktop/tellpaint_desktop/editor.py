@@ -24,6 +24,8 @@ EDIT_OPS = {
     "image.upscale": "Upscale (Lanczos)",
     "image.adjust": "Adjust (exposure/contrast/saturation/warmth)",
     "image.outpaint": "Outpaint (classical edge fill)",
+    # Generative, prompt-driven. Runs only on the FLUX.2 backend and is refused while it is not validated.
+    "image.edit": "AI edit (FLUX.2 klein, prompt-driven, not validated)",
 }
 
 

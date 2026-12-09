@@ -187,3 +187,49 @@ def test_real_worker_inpaint_preserves_pixels_outside_mask_and_exports(tmp_path)
 def test_export_without_result_is_an_error(tmp_path):
     ed, b, c = make(tmp_path)
     assert "no result" in ed.exportResult(str(tmp_path / "o.png"))
+
+
+# ---- AI edit (image.edit) submission from the editor ---------------------------------------------
+FLUX_VALIDATED = {"event": "capabilities", "backends": [
+    {"name": "flux2-klein-4b", "kind": "ai", "available": True, "validated": True, "checks": {},
+     "operations": ["image.generate", "image.edit"]}]}
+FLUX_UNVALIDATED = {"event": "capabilities", "backends": [
+    {"name": "flux2-klein-4b", "kind": "ai", "available": True, "validated": False, "checks": {},
+     "operations": ["image.generate", "image.edit"]}]}
+
+
+def edit_ctl(tmp_path, caps):
+    t = Fake(); t.events = [caps]
+    c = AppController(t, str(tmp_path / "ws"), event_timeout=0)
+    b = Bridge(c); b.pumpEvents()
+    (tmp_path / "ws").mkdir(exist_ok=True)
+    return EditorBridge(b), b, c
+
+
+def test_ai_edit_submits_prompt_and_seed_to_flux_without_mask(tmp_path):
+    ed, b, c = edit_ctl(tmp_path, FLUX_VALIDATED)
+    p, _ = src_image(tmp_path)
+    ed.openImage(str(p))
+    r = json.loads(ed.runEdit("image.edit", json.dumps({"prompt": "make the sky purple", "seed": 3})))
+    assert r["errors"] == [] and r["job_id"]
+    run = [m for m in c.t.sent if m.get("cmd") == "run"][0]
+    assert run["op"] == "image.edit" and run["params"]["prompt"] == "make the sky purple"
+    assert run["params"]["seed"] == 3 and run["params"]["backend"] == "flux2-klein-4b"
+    assert "mask" not in run["params"]
+
+
+def test_ai_edit_refused_with_reason_while_flux_unvalidated(tmp_path):
+    ed, b, c = edit_ctl(tmp_path, FLUX_UNVALIDATED)
+    p, _ = src_image(tmp_path)
+    ed.openImage(str(p))
+    r = json.loads(ed.runEdit("image.edit", json.dumps({"prompt": "x"})))
+    assert r["job_id"] is None and "validated" in r["errors"][0].lower()
+    assert not [m for m in c.t.sent if m.get("cmd") == "run"]
+
+
+def test_ai_edit_needs_prompt_and_is_listed_as_unvalidated(tmp_path):
+    ed, b, c = edit_ctl(tmp_path, FLUX_VALIDATED)
+    p, _ = src_image(tmp_path)
+    ed.openImage(str(p))
+    assert "prompt" in json.loads(ed.runEdit("image.edit", json.dumps({"prompt": "  "})))["errors"][0]
+    assert "not validated" in state(ed)["ops"]["image.edit"]
