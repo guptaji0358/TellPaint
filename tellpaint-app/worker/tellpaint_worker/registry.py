@@ -33,6 +33,16 @@ class Registry:
             out.append({"name": b.name, "kind": b.kind, "license": b.license,
                         "operations": list(b.operations), "available": ok, "reason": why,
                         "validated": bool(getattr(b, "validated", True))})
+            checks = getattr(b, "checks", None)
+            if callable(checks):  # optional: per-stage status without loading anything
+                try:
+                    out[-1]["checks"] = checks()
+                except Exception as e:  # noqa: BLE001 - one broken backend must not break capabilities
+                    out[-1]["checks"] = None
+                    out[-1]["reason"] = out[-1]["reason"] or f"status check failed: {type(e).__name__}"
+            if getattr(b, "requirements", None):
+                out[-1]["requirements"] = dict(b.requirements)
+            out[-1]["loaded"] = getattr(b, "_pipe", None) is not None if hasattr(b, "_pipe") else None
         return out
 
     def select(self, op: str, backend: str | None = None, allow_test: bool = False, allow_dev: bool = False,
