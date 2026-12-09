@@ -70,3 +70,20 @@ def test_capabilities_and_ops(tmp_path):
     assert names["opencv-classical"]["available"] is True
     ops = json.loads(subprocess.run([str(ENGINE), "ops"], capture_output=True, text=True).stdout)
     assert {o["id"] for o in ops["operations"]} >= {"image.generate", "image.inpaint"}
+
+
+def test_cancel_file_forwards_cancel_to_worker(tmp_path):
+    import time
+    (tmp_path / "req.json").write_text(json.dumps({"op": "image.generate", "params": {
+        "prompt": "cancel me", "allow_test": True, "width": 2048, "height": 2048, "num_images": 8}}))
+    cancel = tmp_path / "cancel.flag"
+    p = subprocess.Popen([str(ENGINE), "run", str(tmp_path / "req.json"), "--workspace", str(tmp_path),
+                          "--python", sys.executable, "--worker-dir", str(ROOT / "worker"),
+                          "--cancel-file", str(cancel)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    time.sleep(0.5)  # let the job start
+    cancel.write_text("1")
+    out, _ = p.communicate(timeout=120)
+    ev = [json.loads(l) for l in out.splitlines() if l.strip()]
+    assert p.returncode == 3, ev
+    assert ev[-1]["event"] == "error" and ev[-1]["error"]["code"] == "cancelled"
+    assert not any(e["event"] == "result" for e in ev)

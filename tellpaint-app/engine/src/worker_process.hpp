@@ -46,6 +46,10 @@ class WorkerProcess {
     DWORD w = 0;
     if (!WriteFile(in_, d.data(), static_cast<DWORD>(d.size()), &w, nullptr) || w != d.size()) throw std::runtime_error("worker pipe write failed");
   }
+  // Asks the worker to stop job `id` (worker honours it between steps).
+  void send_cancel(const std::string& id) {
+    send_line(R"({"cmd":"cancel","id":)" + std::string("\"") + id + "\"}");
+  }
   // Returns nullopt on EOF (worker exited).
   std::optional<std::string> read_line() {
     for (;;) {
