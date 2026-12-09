@@ -33,7 +33,7 @@ Date: 2026-12-06. No weights downloaded, no inference run, `validated=False` unc
 | transformers | 5.26.0 installed here; `Qwen3ForCausalLM` imports. Lower bound not verified. |
 | accelerate | Needed by `enable_model_cpu_offload`. The adapter's `available()` already requires it. Currently **not installed**. |
 | Installed here | torch **2.13.0+cpu** (`cuda=None`, `is_available()=False`), transformers 5.26.0, huggingface-hub 2.6.0, safetensors 0.8.0. **diffusers and accelerate are missing.** Python 3.13.15. |
-| Doc drift | `docs/BUILD.md` says torch is "NOT installed"; a CPU-only torch is actually present. |
+| Doc drift | Resolved 2026-12-09: `docs/BUILD.md` now states that a CPU-only torch 2.13.0+cpu is present. The earlier "torch NOT installed" statement is removed. |
 
 I did not run `pip install` of diffusers/accelerate. Note that `pip install` of a CUDA torch would be a multi-GB download.
 
