@@ -16,6 +16,8 @@ import time
 from dataclasses import dataclass, field
 
 from .backends.flux2_klein import DIM_MAX, DIM_MIN, DIM_MULTIPLE
+from .diagnostics import BoundedLog
+from .eligibility import evaluate
 
 ACTIVE_STATES = ("queued", "initializing", "loading_model", "ready", "generating")
 TERMINAL_STATES = ("completed", "failed", "cancelled")
@@ -27,30 +29,83 @@ TEST_PLACEHOLDER_KIND = "test"
 
 
 class Transport:
-    """Minimal duplex channel to a worker. Real: ``SubprocessTransport``. Tests: a fake."""
+    """Minimal duplex channel to a worker. Real: ``SubprocessTransport``. Tests: a fake.
+
+    The last four methods have conservative defaults so a simple fake only needs ``send/next_event/alive/close``.
+    """
 
     def send(self, msg: dict) -> None: raise NotImplementedError
     def next_event(self, timeout: float) -> dict | None: raise NotImplementedError
     def alive(self) -> bool: raise NotImplementedError
     def close(self, timeout: float) -> bool: raise NotImplementedError  # True if exited in time
 
+    def request_stop(self) -> None:
+        """Ask the worker to exit. Must not block."""
+        try:
+            self.send({"cmd": "shutdown"})
+        except (OSError, ValueError):
+            pass
+
+    def force_stop(self) -> None:
+        """Terminate the worker now. Must not wait for a long time."""
+        self.close(0.0)
+
+    def exit_code(self) -> int | None:
+        return None
+
+    def diagnostics(self) -> dict:
+        """``{"pid", "exit_code", "stderr_tail": [..], "stderr_dropped": int}`` (redacted, bounded)."""
+        return {}
+
 
 class SubprocessTransport(Transport):
-    def __init__(self, python: str, worker_dir: str):
+    """Runs ``python -m tellpaint_worker``.
+
+    The worker is found through the interpreter's normal import path (an installed or editable ``tellpaint-worker``).
+    ``worker_dir`` is an optional extra import root for a source checkout; it is added to ``PYTHONPATH`` for the child
+    and is NOT used as its working directory, so nothing depends on where the GUI was launched from.
+
+    stderr is drained by a daemon thread into a bounded, redacted log (see ``diagnostics.BoundedLog``): the UI thread
+    never blocks on it and memory cannot grow without limit. The child's environment is never read or logged here.
+    """
+
+    def __init__(self, python: str, worker_dir: str | None = None, env: dict | None = None,
+                 log: BoundedLog | None = None):
         flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
-        self._proc = subprocess.Popen([python, "-m", "tellpaint_worker"], cwd=worker_dir, stdin=subprocess.PIPE,
-                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1,
-                                      creationflags=flags)
+        child_env = dict(os.environ if env is None else env)
+        if worker_dir:
+            child_env["PYTHONPATH"] = os.pathsep.join([worker_dir] + ([child_env["PYTHONPATH"]] if child_env.get("PYTHONPATH") else []))
+        child_env.setdefault("PYTHONUNBUFFERED", "1")
+        self.log = log or BoundedLog()
+        self._proc = subprocess.Popen([python, "-P", "-m", "tellpaint_worker"], stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1,
+                                      encoding="utf-8", errors="replace", creationflags=flags, env=child_env)
         self._q: "queue.Queue[dict | None]" = queue.Queue()
+        self.ready_seen = False
         threading.Thread(target=self._read, daemon=True).start()
+        threading.Thread(target=self._read_stderr, daemon=True).start()
 
     def _read(self):
-        for line in self._proc.stdout:
-            try:
-                self._q.put(json.loads(line))
-            except json.JSONDecodeError:
-                continue
+        try:
+            for line in self._proc.stdout:
+                try:
+                    ev = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(ev, dict):
+                    if ev.get("event") == "ready":
+                        self.ready_seen = True
+                    self._q.put(ev)
+        except (OSError, ValueError):
+            pass
         self._q.put(None)
+
+    def _read_stderr(self):
+        try:
+            for line in self._proc.stderr:
+                self.log.add(line)
+        except (OSError, ValueError):
+            pass
 
     def send(self, msg):
         self._proc.stdin.write(json.dumps(msg) + "\n")
@@ -66,16 +121,32 @@ class SubprocessTransport(Transport):
     def alive(self):
         return self._proc.poll() is None
 
+    def exit_code(self):
+        return self._proc.poll()
+
+    def diagnostics(self):
+        # Give the stderr reader a moment to drain a dead process's last lines so the tail is complete.
+        return {"pid": self._proc.pid, "exit_code": self._proc.poll(), "ready_seen": self.ready_seen,
+                "stderr_tail": self.log.tail(20), "stderr_dropped": self.log.dropped}
+
+    def force_stop(self):
+        if self._proc.poll() is None:
+            try:
+                self._proc.kill()
+            except OSError:
+                pass
+
     def close(self, timeout):
-        try:
-            self.send({"cmd": "shutdown"})
-        except (OSError, ValueError):
-            pass
+        self.request_stop()
         try:
             self._proc.wait(timeout=timeout)
             return True
         except subprocess.TimeoutExpired:
-            self._proc.kill()
+            self.force_stop()
+            try:
+                self._proc.wait(timeout=5)  # reap: never leave a zombie or orphan behind
+            except subprocess.TimeoutExpired:
+                pass
             return False
 
 
@@ -95,6 +166,8 @@ class BackendRow:
     block_reason: str           # why it cannot be selected ("" when selectable)
     reason: str                 # backend's own unavailable reason
     checks: dict | None = None
+    status: str = ""            # eligibility status, see eligibility.STATUSES ("restricted": dev/remote, never offered)
+    status_reason: str = ""     # human-readable explanation for ``status``
 
 
 @dataclass
@@ -128,10 +201,17 @@ def validate_generation(prompt, width, height, seed, backend_limits=None) -> lis
 
 
 class AppController:
-    def __init__(self, transport: Transport, workspace: str, event_timeout: float = 0.05):
+    def __init__(self, transport: Transport, workspace: str, event_timeout: float = 0.05,
+                 startup_timeout: float = 30.0):
         self.t = transport
         self.workspace = workspace
         self.event_timeout = event_timeout
+        self.startup_timeout = startup_timeout
+        self._started_at = time.monotonic()
+        self.worker_ready = False       # True once the worker has sent any event
+        self._exit_reported = False
+        self._shutdown: dict | None = None
+        self._raw_backends: list[dict] = []
         self.backends: list[BackendRow] = []
         self.backends_reported = False
         self.resources: dict | None = None
@@ -158,51 +238,45 @@ class AppController:
             if ev is None:
                 continue
             if ev.get("event") == "_eof":
-                self.notices.append("Worker exited unexpectedly.")
+                self._report_worker_exit()
                 return
             if ev.get("event") == kind:
-                if kind == "capabilities":
-                    self.backends = [self._row(b) for b in ev.get("backends", [])]
-                    self.backends_reported = True
-                else:
-                    self.resources = ev.get("resources")
+                self._apply(ev)
                 return
             self._apply(ev)
         self.notices.append(f"Timed out waiting for {kind} from worker.")
 
+    def _rebuild_rows(self) -> None:
+        self.backends = [self._row(b, self.resources) for b in self._raw_backends]
+
     @staticmethod
-    def _row(b: dict) -> BackendRow:
+    def _row(b: dict, resources: dict | None = None) -> BackendRow:
         checks = b.get("checks") or {}
         def ok(k):
-            return checks[k]["ok"] if k in checks else None
-        if b.get("available"):
-            block = ""
-        elif b.get("kind") == "dev":
-            block = "Licence-uncleared dev model: never offered in the UI."
-        elif b.get("kind") == "remote":
-            block = "Remote GPU needs explicit per-run authorization: not offered here."
-        elif b.get("kind") == "test":
-            block = ""
-        else:
-            block = b.get("reason") or "Not available on this machine."
-        selectable = False
-        if b.get("kind") == "ai":
-            selectable = bool(b.get("available")) and bool(b.get("validated"))
-            if not b.get("validated"):
-                block = "Not validated on real hardware: cannot be selected."
-        elif b.get("kind") == "classical":
+            c = checks.get(k)
+            return c.get("ok") if isinstance(c, dict) else None
+        elig = evaluate(b, resources)
+        kind = b.get("kind")
+        # AI backends are selectable ONLY at status "ready" (installed, weights, hardware, resources AND validated).
+        # Dependencies and weights being present is never enough. The worker re-checks this independently.
+        if kind == "ai":
+            selectable = elig["status"] == "ready" and bool(b.get("available")) and bool(b.get("validated"))
+        elif kind == "classical":
             selectable = bool(b.get("available"))
-        elif b.get("kind") == "test":
+        elif kind == "test":
             selectable = True  # offered only as a labelled placeholder; see ``generate``
-        if not b.get("available") and b.get("kind") in ("ai", "classical"):
+        else:
             selectable = False
-            block = block or b.get("reason", "")
+        block = "" if selectable else (elig["reason"] or b.get("reason") or "Not available on this machine.")
+        if kind == "ai" and not selectable and not b.get("validated") and elig["status"] != "not_validated":
+            block += " Also not validated on real hardware: cannot be selected even once installed."
         return BackendRow(name=b["name"], kind=b["kind"], license=b.get("license", ""),
                           operations=list(b.get("operations", [])), installed=ok("dependencies"),
                           weights=ok("weights"), hardware=ok("hardware"), initialized=b.get("loaded"),
                           available=bool(b.get("available")), validated=bool(b.get("validated")),
-                          selectable=selectable, block_reason=block if not selectable else "",
-                          reason=b.get("reason", ""), checks=checks or None)
+                          selectable=selectable, block_reason=block,
+                          reason=b.get("reason", ""), checks=checks or None,
+                          status=elig["status"], status_reason=elig["reason"])
 
     def selectable_generate_backends(self) -> list[BackendRow]:
         return [r for r in self.backends if "image.generate" in r.operations and r.selectable]
@@ -249,6 +323,8 @@ class AppController:
 
     def _apply(self, ev: dict) -> None:
         kind = ev.get("event")
+        if kind != "_eof":
+            self.worker_ready = True
         jid = ev.get("id")
         j = self.jobs.get(jid) if jid else None
         if kind == "phase" and j and j.state not in TERMINAL_STATES:
@@ -263,16 +339,68 @@ class AppController:
             j.error = err
             j.state = "cancelled" if err.get("code") == "cancelled" else "failed"
         elif kind == "capabilities":
-            self.backends = [self._row(b) for b in ev.get("backends", [])]
+            self._raw_backends = list(ev.get("backends", []))
+            self._rebuild_rows()
             self.backends_reported = True
         elif kind == "diagnostics":
             self.resources = ev.get("resources")
+            self._rebuild_rows()  # measured resources can change eligibility
         elif kind == "_eof":
-            self._fail_active("worker_exited", "The worker process exited while this job was active.")
+            self._report_worker_exit()
 
     def _check_worker_died(self):
         if not self.t.alive():
-            self._fail_active("worker_exited", "The worker process exited while this job was active.")
+            self._report_worker_exit()
+
+    # ---- worker status and failure diagnostics --------------------------------------------------
+    def worker_status(self) -> dict:
+        """``{"state", "message", "exit_code", "stderr_tail", ...}``. state: starting | running | unresponsive |
+        exited | failed_to_start | stopping | stopped. Messages carry the exit code and the last stderr lines."""
+        d = self.t.diagnostics() or {}
+        code = d.get("exit_code") if d.get("exit_code") is not None else self.t.exit_code()
+        tail = list(d.get("stderr_tail") or [])
+        out = {"exit_code": code, "stderr_tail": tail, "stderr_dropped": d.get("stderr_dropped", 0), "pid": d.get("pid")}
+        if self._shutdown is not None:
+            out.update(state="stopped" if self._shutdown["done"] else "stopping", message="")
+        elif self.t.alive():
+            late = not self.worker_ready and time.monotonic() - self._started_at > self.startup_timeout
+            if self.worker_ready:
+                out.update(state="running", message="")
+            elif late:
+                out.update(state="unresponsive", message=self._describe_failure(
+                    f"The worker has not responded within {self.startup_timeout:g} s of starting.", None, tail))
+            else:
+                out.update(state="starting", message="")
+        else:
+            started = self.worker_ready or d.get("ready_seen")
+            what = ("The worker process exited unexpectedly." if started
+                    else "The worker failed to start.")
+            out.update(state="exited" if started else "failed_to_start",
+                       message=self._describe_failure(what, code, tail))
+        return out
+
+    @staticmethod
+    def _describe_failure(what: str, code, tail: list) -> str:
+        parts = [what]
+        if code is not None:
+            parts.append(f"Exit code {code}.")
+        if tail:
+            parts.append("Last worker output: " + " | ".join(tail[-3:]))
+        else:
+            parts.append("The worker wrote nothing to stderr.")
+        return " ".join(parts)
+
+    def _report_worker_exit(self) -> None:
+        """Record the death once (notice + failed active jobs), with exit code and stderr context."""
+        st = self.worker_status()
+        msg = st["message"] or "The worker process exited."
+        if not self._exit_reported and self._shutdown is None:
+            self._exit_reported = True
+            self.notices.append(msg)
+        if self._shutdown is None:
+            self._fail_active("worker_exited", msg)
+        else:
+            self._fail_active("worker_exited", "Application closed while this job was active.")
 
     def _fail_active(self, code: str, msg: str):
         for j in self.jobs.values():
@@ -280,22 +408,73 @@ class AppController:
                 if j.cancel_requested:
                     j.state = "cancelled"
                 else:
-                    j.state, j.error = "failed", {"code": code, "message": msg, "hint": "Start a new session to retry."}
+                    j.state = "failed"
+                    j.error = {"code": code, "message": msg, "hint": "Start a new session to retry.",
+                               "exit_code": self.t.exit_code(), "stderr_tail": (self.t.diagnostics() or {}).get("stderr_tail", [])}
 
     def active_job_ids(self) -> list[str]:
         return [i for i in self.order if self.jobs[i].state in ACTIVE_STATES]
 
     # ---- closing ------------------------------------------------------------------------------
-    def close(self, grace: float = 10.0) -> dict:
-        """Application close: cancel active jobs, ask the worker to stop, then terminate if it does not exit."""
-        ids = self.active_job_ids()
+    # Non-blocking shutdown: ``begin_shutdown`` then call ``shutdown_step`` from a UI timer until ``done``.
+    # Phases: cancelling (active jobs get ``cancel_grace``) -> stopping (worker asked to exit, ``stop_grace``) ->
+    # terminating (forced kill, only if the worker has not exited; ``kill_wait`` to confirm) -> done.
+    def begin_shutdown(self, cancel_grace: float = 3.0, stop_grace: float = 2.0, kill_wait: float = 2.0) -> dict:
+        if self._shutdown is not None:
+            return self._shutdown
+        now = time.monotonic()
+        ids = self.active_job_ids() if self.t.alive() else []
         for i in ids:
             self.cancel(i)
-        deadline = time.monotonic() + grace
-        while self.t.alive() and self.active_job_ids() and time.monotonic() < deadline:
+        self._shutdown = {"done": False, "phase": "cancelling", "cancel_sent": ids, "forced": False,
+                          "worker_exited_cleanly": None, "exit_code": None, "error": "",
+                          "_cancel_deadline": now + cancel_grace, "_stop_grace": stop_grace, "_kill_wait": kill_wait,
+                          "_deadline": now + cancel_grace}
+        return self.shutdown_step()
+
+    def shutdown_step(self) -> dict:
+        """Advance shutdown without sleeping or blocking. Returns the public state (keys not starting with ``_``)."""
+        sd = self._shutdown
+        if sd is None:
+            raise RuntimeError("begin_shutdown() has not been called")
+        if not sd["done"]:
             self.pump()
-            time.sleep(0.05)
-        self.pump()
-        exited = self.t.close(timeout=max(0.1, deadline - time.monotonic()))
+            now = time.monotonic()
+            if sd["phase"] == "cancelling":
+                if not self.t.alive() or not self.active_job_ids() or now >= sd["_cancel_deadline"]:
+                    if self.t.alive():
+                        self.t.request_stop()
+                    sd.update(phase="stopping", _deadline=now + sd["_stop_grace"])
+            if sd["phase"] == "stopping":
+                if not self.t.alive():
+                    self._finish_shutdown(clean=not sd["forced"])
+                elif now >= sd["_deadline"]:
+                    self.t.force_stop()  # only reached when the worker ignored the stop request
+                    sd.update(phase="terminating", forced=True, _deadline=now + sd["_kill_wait"])
+            elif sd["phase"] == "terminating":
+                if not self.t.alive():
+                    self._finish_shutdown(clean=False)
+                elif now >= sd["_deadline"]:
+                    pid = (self.t.diagnostics() or {}).get("pid")
+                    self._finish_shutdown(clean=False, error=f"The worker process{f' (pid {pid})' if pid else ''} "
+                                                              "did not exit after termination was requested.")
+        return {k: v for k, v in sd.items() if not k.startswith("_")}
+
+    def _finish_shutdown(self, clean: bool, error: str = "") -> None:
+        sd = self._shutdown
         self._fail_active("worker_exited", "Application closed while this job was active.")
-        return {"cancel_sent": ids, "worker_exited_cleanly": exited}
+        sd.update(done=True, phase="done", worker_exited_cleanly=clean and not error, exit_code=self.t.exit_code(),
+                  error=error)
+
+    def shutdown_state(self) -> dict | None:
+        sd = self._shutdown
+        return None if sd is None else {k: v for k, v in sd.items() if not k.startswith("_")}
+
+    def close(self, grace: float = 10.0) -> dict:
+        """Blocking close for callers without an event loop (tests, scripts). The GUI uses ``begin_shutdown``."""
+        self.begin_shutdown(cancel_grace=grace, stop_grace=min(grace, 5.0), kill_wait=2.0)
+        while not self.shutdown_step()["done"]:
+            time.sleep(0.02)
+        sd = self.shutdown_state()
+        return {"cancel_sent": sd["cancel_sent"], "worker_exited_cleanly": sd["worker_exited_cleanly"],
+                "forced": sd["forced"], "exit_code": sd["exit_code"], "error": sd["error"]}
