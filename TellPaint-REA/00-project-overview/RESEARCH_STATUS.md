@@ -46,4 +46,5 @@ The table above reflects the 2026-11-30 state. It is incomplete for later work, 
 
 - **Added since 2026-11-30, not tracked in this file:** `02-architecture/ui-engine-multi-interface-architecture.md`, `02-architecture/independent-components-modular-deployment.md`, `Technology-Stack/AI-Ecosystem/` (21 files) and `.claude/docs/automatic-python-delegation-architecture.md`. All are `RECOMMENDATION` or documentation only.
 - **"Done" means documented.** No application implementation or experimental validation exists. See [PROJECT_PROGRESS_AUDIT.md](./PROJECT_PROGRESS_AUDIT.md).
+- **2026-12-09 refresh:** [chatgpt-image-research-2026-12-09.md](../01-research-and-analysis/chatgpt-image-research-2026-12-09.md) added. Official API model page and 2.5 announcement verified; `gpt-image-2` shown as Deprecated on the official page; pricing, `gpt-image-1` shutdown and Help Center version unverified. Research status: PARTIAL. Implementation status: not started for these features.
 - **Open conflict:** the cloud architecture (PostgreSQL/REST/Rust-TS gateway) and the desktop architecture (SQLite/gRPC/C++ Engine) are not reconciled.

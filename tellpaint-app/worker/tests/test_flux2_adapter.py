@@ -71,6 +71,9 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(fk, "_import_pipeline_cls", lambda: FakePipe)
     FakePipe.calls, FakePipe.load_kwargs, FakePipe.offloaded, FakePipe.fail = [], None, False, None
     monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    # Mocked tests must not depend on this host's RAM/VRAM: gates pinned to 0 here, exercised explicitly elsewhere.
+    monkeypatch.setenv("TELLPAINT_FLUX2_MIN_RAM_GIB", "0")
+    monkeypatch.setenv("TELLPAINT_FLUX2_MIN_VRAM_GIB", "0")
     return torch
 
 
@@ -345,9 +348,11 @@ def test_edit_unavailable_without_weights_reports_reason(monkeypatch, tmp_path):
 
 
 def test_operation_contract_matches_engine_registry():
-    """Engine (C++) operation ids must equal the worker's OP_SCHEMAS keys: one contract, two projections."""
+    """Engine (C++) operation ids must equal the worker's OP_SCHEMAS keys: one contract, two projections.
+
+    The engine ids now live in the generated header (ADR-001), so that is the file scanned here.
+    """
     root = Path(__file__).resolve().parents[2]
-    # The engine table is generated from contracts/operations.json (ADR-001): read the generated header.
     text = (root / "engine" / "src" / "operations_generated.hpp").read_text(encoding="utf-8")
     engine_ids = set(re.findall(r'\{"(image\.[a-z]+)",\s*Tier::', text))
     assert engine_ids == set(OP_SCHEMAS), (engine_ids ^ set(OP_SCHEMAS))
