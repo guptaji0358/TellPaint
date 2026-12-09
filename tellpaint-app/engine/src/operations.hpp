@@ -5,28 +5,15 @@
 #include <string>
 #include <vector>
 #include "json.hpp"
+// ADR-001: operation definitions come from contracts/operations.json via the generated header.
+#include "operations_generated.hpp"
 
 namespace af {
 
-enum class Tier { Read = 0, Compute = 1, System = 2 };
+using Tier = generated::Tier;
+using OpDescriptor = generated::OpSpec;
 
-struct OpDescriptor {
-  std::string id;
-  Tier tier;
-  std::vector<std::string> required;  // required string params
-};
-
-inline const std::vector<OpDescriptor>& operations() {
-  static const std::vector<OpDescriptor> ops = {
-      {"image.generate", Tier::Compute, {"prompt"}},
-      {"image.inpaint", Tier::Compute, {"image", "mask"}},
-      {"image.outpaint", Tier::Compute, {"image"}},
-      {"image.upscale", Tier::Compute, {"image"}},
-      {"image.denoise", Tier::Compute, {"image"}},
-      {"image.adjust", Tier::Compute, {"image"}},
-  };
-  return ops;
-}
+inline const std::vector<OpDescriptor>& operations() { return generated::operation_specs(); }
 
 struct ValidationResult {
   bool ok = true;
@@ -64,7 +51,7 @@ inline ValidationResult validate_request(const Json& req, int max_tier = 1) {
     auto* v = params->find(k);
     if (!v || !v->is_string() || v->str().empty()) return {false, "missing required param: " + k};
   }
-  for (const char* k : {"image", "mask", "out_dir"}) {
+  for (const auto& k : generated::path_params()) {
     if (auto* v = params->find(k)) {
       if (!v->is_string() || !path_is_safe(v->str())) return {false, std::string("unsafe or invalid path in param: ") + k};
     }
