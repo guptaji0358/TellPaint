@@ -3,14 +3,17 @@
 Verified on: Windows 11, Python 3.13, MSYS2 g++ 16.2 (ucrt64), no GPU. CMake/MSVC/Qt C++ were NOT available.
 
 ```powershell
-# Worker tests (17)
-cd tellpaint-app/worker; python -I -m pytest -q
+# Regenerate operation contracts after editing contracts/operations.json (ADR-001)
+cd tellpaint-app; python contracts/generate_contracts.py          # `--check` only verifies (exit 1 on drift)
+# Worker tests (275)
+cd worker; python -I -m pytest -q
 # Engine build + unit tests (g++ on PATH)
-cd ../engine; g++ -std=c++20 -Wall -Wextra tests/engine_tests.cpp -o build/engine_tests.exe; ./build/engine_tests.exe
+cd ../engine; mkdir -p build; g++ -std=c++20 -Wall -Wextra tests/engine_tests.cpp -o build/engine_tests.exe; ./build/engine_tests.exe
 g++ -std=c++20 -Wall -Wextra src/main.cpp -o build/tellpaint-engine.exe
-# End-to-end (Engine -> worker, 6 tests)
+# Engine -> worker integration + contract consistency (tests/)
 cd ..; python -I -m pytest tests -q
 ```
+Operation contracts are generated, not hand-written: `contracts/operations.json` is the source; the generated `engine/src/operations_generated.hpp` and `worker/tellpaint_worker/operations_generated.py` must be regenerated and committed with it (drift fails `tests/test_contract_consistency.py`).
 Worker deps: `numpy pillow opencv-python-headless pytest` (already present). Optional `.[flux2]` extra: torch, diffusers, transformers, accelerate (NOT installed).
 
 CLI: `tellpaint-engine ops | capabilities --python PY --worker-dir DIR | run REQ.json --workspace DIR --python PY --worker-dir DIR`
