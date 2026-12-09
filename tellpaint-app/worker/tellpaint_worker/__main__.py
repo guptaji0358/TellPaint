@@ -1,7 +1,8 @@
 """JSON-lines worker. stdin: one JSON request per line; stdout: one JSON event per line.
 
 Requests : {"cmd":"run","id":..,"op":..,"workspace":..,"params":{..}} | {"cmd":"cancel","id":..}
-           {"cmd":"capabilities"} | {"cmd":"shutdown"}
+           {"cmd":"capabilities"} | {"cmd":"diagnostics"} | {"cmd":"shutdown"}
+Events   : {"event":"diagnostics","resources":{..}}
 Events   : {"event":"ready"} {"event":"progress","id","step","total"}
            {"event":"result","id","artifacts":[..],"meta":{..}} {"event":"error","id","error":{..}}
            {"event":"capabilities","backends":[..]}
@@ -58,6 +59,10 @@ def main() -> int:
         cmd = msg.get("cmd")
         if cmd == "capabilities":
             emit({"event": "capabilities", "backends": reg.describe()})
+        elif cmd == "diagnostics":
+            from .resources import resource_snapshot
+
+            emit({"event": "diagnostics", "resources": resource_snapshot()})
         elif cmd == "run":
             jid = str(msg.get("id"))
 
