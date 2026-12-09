@@ -46,7 +46,7 @@ def test_submit_builds_private_gpu_kernel_without_secrets(tmp_path, monkeypatch)
     m = cli.meta
     assert m["is_private"] is True and m["enable_gpu"] is True and m["enable_internet"] is False
     assert m["dataset_sources"] == ["me/af-abc123", "me/flux-weights", "me/af-wheels"]
-    assert "supersecrettoken123" not in json.dumps(m) + cli.script and h["kernel"] == "me/af-abc123"
+    assert "supersecrettoken123" not in json.dumps(m) + cli.script and h["kernel"] == "me/af-abc123-run" == m["id"]
     assert "supersecrettoken123" not in cli.script and "/kaggle/input" in cli.script
 
 
@@ -155,7 +155,7 @@ def test_status_ignores_words_inside_kernel_ref():
 def test_submit_reattaches_to_live_kernel_without_pushing(tmp_path):
     cli = FakeCli({"kernels status": (0, 'x has status "KernelWorkerStatus.RUNNING"', "")})
     h = KaggleProvider(kcfg(), runner=cli).submit(_bundle(tmp_path), "inference", "abc123", grant=Grant("abc123"))
-    assert h["kernel"] == "me/af-abc123" and [c[:2] for c in cli.calls] == [["kernels", "status"]]
+    assert h["kernel"] == "me/af-abc123-run" and [c[:2] for c in cli.calls] == [["kernels", "status"]]
 
 
 def test_submit_existing_dataset_creates_new_version(tmp_path):

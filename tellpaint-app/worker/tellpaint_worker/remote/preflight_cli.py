@@ -27,33 +27,35 @@ def state_dir(cfg: RemoteConfig) -> Path:
     return Path(cfg.state_dir) if cfg.state_dir else Path.home() / ".tellpaint" / "remote"
 
 
-def _submit(prov: KaggleProvider, state: Path) -> dict:
-    """One approved submission. The flag the user typed is the authorization; it covers this one push only."""
-    with ledger.submission_lock(state, PREFLIGHT_KEY):
-        rec = ledger.load(state, PREFLIGHT_KEY)
+def _submit(prov: KaggleProvider, state: Path, key: str = PREFLIGHT_KEY, start=None) -> dict:
+    """One approved submission. The flag the user typed is the authorization; it covers this one push only.
+    ``start(run_id, grant)`` is the provider call; the record, lock and recovery rules are the same for every check."""
+    start = start or (lambda run_id, grant: prov.submit_preflight(run_id, grant=grant))
+    with ledger.submission_lock(state, key):
+        rec = ledger.load(state, key)
         if rec and rec["state"] != "submitted":
-            raise ReconciliationRequired(f"a previous preflight is recorded as '{rec['state']}'; it may exist on Kaggle",
-                                         ledger.reconcile_hint(state, PREFLIGHT_KEY))
+            raise ReconciliationRequired(f"a previous {key} run is recorded as '{rec['state']}'; it may exist on Kaggle",
+                                         ledger.reconcile_hint(state, key))
         if rec:
             try:
-                prov.status(prov.preflight_handle())
+                prov.status(prov.check_handle(key))
             except JobGone:
-                raise ReconciliationRequired("a preflight was submitted before but Kaggle reports no such kernel",
-                                             ledger.reconcile_hint(state, PREFLIGHT_KEY))
+                raise ReconciliationRequired(f"a {key} run was submitted before but Kaggle reports no such kernel",
+                                             ledger.reconcile_hint(state, key))
         run_id = uuid.uuid4().hex[:12]
-        ledger.save(state, PREFLIGHT_KEY, {"state": "submitting", "run_id": run_id})
+        ledger.save(state, key, {"state": "submitting", "run_id": run_id})
         try:
-            handle = prov.submit_preflight(run_id, grant=ledger.Grant(PREFLIGHT_KEY))
+            handle = start(run_id, ledger.Grant(key))
         except Exception as e:
             if getattr(e, "not_started", False):  # nothing was pushed: put the earlier record back
-                ledger.save(state, PREFLIGHT_KEY, rec) if rec else ledger.discard(state, PREFLIGHT_KEY)
+                ledger.save(state, key, rec) if rec else ledger.discard(state, key)
             elif not isinstance(e, TellPaintError):
-                raise ReconciliationRequired(redact(f"it is unknown whether the preflight started: {e}"),
-                                             ledger.reconcile_hint(state, PREFLIGHT_KEY))
+                raise ReconciliationRequired(redact(f"it is unknown whether the {key} run started: {e}"),
+                                             ledger.reconcile_hint(state, key))
             raise
         if handle["reattached"]:
             run_id = (rec or {}).get("run_id")  # unknown if another machine started it
-        ledger.save(state, PREFLIGHT_KEY, {"state": "submitted", "run_id": run_id})
+        ledger.save(state, key, {"state": "submitted", "run_id": run_id})
     return {**handle, "run_id": run_id}
 
 
