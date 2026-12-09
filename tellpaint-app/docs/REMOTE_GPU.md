@@ -555,3 +555,130 @@ Failure (exit 1), shortened from the real run of 2026-12-07:
 | `timeout`, `cli_error`, `rate_limited` | run again; nothing was started |
 
 **Verification:** 332 worker tests (275 before + 57 new), Engine unit tests and 6 Engine end-to-end tests passed.
+
+## 19. GPU environment and model integrity validation (Task 14, 2026-12-08)
+**Status: two Kaggle runs. The first got a CPU machine (19.8). The second ran on 2 x Tesla T4 (19.9): script execution and dataset integrity passed, environment compatibility passed with one warning (bf16 emulated on T4). Inference readiness is not established and no model was loaded. GPU quota used: 0.05 h.**
+
+### 19.1 Four separate milestones
+| Report key (`milestones`) | `passed` means | Does not mean |
+|---|---|---|
+| `script_execution` | every section ran to the end inside the time budget | that any check succeeded |
+| `dataset_integrity` | all 20 files match the pinned size and sha256 and the manifest; nothing missing, extra or duplicated | that the model loads |
+| `environment_compatibility` | environment, GPU, offline dependencies and loading prerequisites passed (`warning`: with warnings) | that the pipeline fits in memory in practice |
+| `inference_readiness` | never: always `not_performed` | |
+
+Check and group statuses are `passed`, `failed`, `warning`, `not_performed`. `model_ready`, `inference_run` and `weights_loaded` are always `false`.
+
+### 19.2 Files (`worker/tellpaint_worker/remote/`)
+| File | Role |
+|---|---|
+| `validation.py` | the script that runs on the kernel: order, time budget, logging, reports, exit codes |
+| `validation_runtime.py` | environment, GPU and dependency version checks |
+| `validation_dataset.py` | locate the dataset, hash every file |
+| `validation_prereq.py` | component paths and configs, precision, memory estimate |
+| `validation_report.py` | statuses, check list, milestones, text report |
+| `validation_cli.py` | host commands `validate plan|submit|status|wait|fetch` |
+
+Reused: the preflight's probes and offline install, the pin and manifest checks (sections 17, 18), the locked wheel verification (section 12), the job ledger and reconciliation (section 14) and the Kaggle upload and push path.
+`preflight` stays as it is; it is shorter and also works without a weights dataset. `validate` needs both datasets.
+
+**Pin change:** every one of the 20 files now has a `sha256` in `flux2_klein_4b.model.json`. The 15 new values were computed from a local copy only after each file matched the upstream size and git blob sha1. So `preflight dataset` now checks all manifest hashes, and the limit noted in 18.5 no longer applies.
+
+### 19.3 Run it
+Set the variables of 17.5 (username, wheel dataset, weights dataset, CLI path), then from `worker/`:
+```powershell
+python -m tellpaint_worker.remote validate plan                               # no Kaggle call, no quota
+python -m tellpaint_worker.remote validate submit --approve-gpu-quota         # USES GPU QUOTA, one run
+python -m tellpaint_worker.remote validate wait                               # bounded polling, starts nothing
+python -m tellpaint_worker.remote validate fetch --out "$env:TEMP\af-validation-report"
+```
+- `submit` first runs the metadata check of section 18 (read-only); if it fails nothing is uploaded or started.
+- Options: `--timeout-s` (validator budget, 60..3600, default 1500; the Kaggle session is capped 300 s above it), `--wait-s` (default 1800).
+- The kernel is private, GPU, internet off, and runs the script automatically. Datasets: the per-run source dataset `<you>/af-validation`, the weights and the wheels.
+- Nothing is retried automatically. An unknown outcome gives `reconciliation_required` (15.8, with key `validation`).
+
+Directly on any machine, without Kaggle:
+```powershell
+python -m tellpaint_worker.remote.validation <out-dir> <site-dir> --root <folder holding the datasets>
+```
+
+### 19.4 Outputs, exit codes
+`validation_report.json`, `validation_report.txt`, `validation.log` (timestamped), `status.json`, `manifest.json`; `fetch` also keeps the Kaggle log as `kaggle-*.log` when the CLI saves one.
+
+| Validator exit code | Meaning |
+|---|---|
+| 0 | no critical failure (may carry warnings) |
+| 1 | a critical check failed |
+| 2 | bad arguments, or the validator crashed |
+| 3 | incomplete: time budget exhausted without a failure |
+
+The kernel wrapper ends successfully whenever a status was written, so Kaggle keeps the outputs: **a `complete` kernel does not mean validation passed.** Use `validate fetch`: it exits 0 only if the run id matches, the checksums hold, the report is complete with exit code 0, and **every reported hash and size matches the pin on your machine** (`host_hash_verification`).
+The report is rewritten during the run; if Kaggle stops the session, unfinished checks read `not_performed`. Whether Kaggle keeps outputs of a killed session is not verified.
+
+### 19.5 Limits and assumptions
+- Memory estimate: weights from the safetensors headers cast to 16 bit, largest component + 2 GiB on the GPU, all components + 4 GiB in RAM. For this snapshot: about 9.5 GiB VRAM and 18.9 GiB RAM. **An estimate, not a measurement.** The configured thresholds (12 GiB VRAM, 24 GiB RAM) are also assumptions.
+- On a T4, bf16 is emulated, so `precision` is expected to be a `warning`.
+- Only the tokenizer and scheduler are instantiated. No transformer, text encoder or VAE is loaded, so `from_pretrained` of the pipeline is still untested.
+- Duplicate detection covers equal content among the model files, copies of a model file, case-variant names and a second mounted dataset.
+- Dataset hashing time on a Kaggle mount is unmeasured (about 30 s locally from a warm disk, which says nothing about Kaggle).
+
+### 19.6 Verification (2026-12-08)
+- 408 worker tests passed (re-run after the first Kaggle run). Engine tests were not run: no Engine file changed.
+- Real local run on the prepared folder: `dataset_integrity: passed` (20/20), `environment_compatibility: failed` (no GPU, no wheel dataset), `inference_readiness: not_performed`, exit code 1. Trimmed report: `docs/validation_report.example.json`.
+- Kaggle: one CPU-only run (19.8). Not run: the CUDA library, package and tokenizer/scheduler probes on a GPU image.
+
+### 19.7 Remaining blockers
+1. The first run got a CPU machine and its cause is unknown (19.8); the second got GPUs (19.9). What differed is not known. Any further run needs your explicit approval (19.3).
+2. First submit of a new kernel name (2026-12-08, CLI 2.2.5): refused with `Permission 'kernels.get' was denied`, then a second attempt got `409 Conflict` (likely cause, not proven: kernel and dataset had the same slug). Both are fixed in code, and the third submit was accepted.
+3. Measured in 19.9. Still unmeasured: loading the pipeline and real VRAM and RAM use during inference (the 9.5 GiB / 18.9 GiB figures are estimates).
+4. After validation: the first inference run remains a separate approval; `flux2-klein-4b` stays `validated=False`.
+5. Licensing points of 17.7 are still open for commercial use.
+
+### 19.8 First Kaggle run (2026-12-08): no GPU assigned
+Run `71c00da7e106`, private kernel `<you>/af-validation-run`, state `complete`, started 16:45:03 UTC, validator duration 210 s.
+Report folder on the submitting machine: `~/.tellpaint/reports/validation-71c00da7e106` (not in the repository).
+
+| Milestone | Result |
+|---|---|
+| `script_execution` | `passed` |
+| `dataset_integrity` | `passed` (20/20 sha256) |
+| `environment_compatibility` | `failed` |
+| `inference_readiness` | `not_performed` |
+
+- Host-side hash check, repeated from the saved report: 20/20 match the local pin, same model and revision, output checksums hold. The run is not accepted (exit code 1).
+- Measured in that CPU session only: Python 3.13.18, glibc 2.39, 4 CPUs, 31.3 GiB RAM, torch `2.11.0+cpu` (no CUDA), no `libcuda.so.1`. Offline install and imports passed against the CPU torch.
+- GPU quota afterwards: 0.00 h used of 30 h.
+
+**Why no GPU: unknown.** Checked without submitting anything:
+- Our metadata asks for `enable_gpu: true` and `machine_shape: NvidiaTeslaT4`.
+- CLI 2.2.5 (`kaggle_api_extended.py`, `kernels_push`) sends both. `--accelerator` only overrides the same `machine_shape` field, so adding it would send an identical request.
+- `kernels pull -m` shows Kaggle stored both, but with the CPU image `gcr.io/kaggle-images/python@sha256:7de5e149...`.
+- Kaggle's [metadata](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels_metadata.md) and [command](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md) documents name `NvidiaTeslaT4` for GPU T4 x2, as does a Kaggle reply in [issue 1196](https://github.com/Kaggle/kaggle-cli/issues/1196). No official page found that explains a CPU fallback.
+- The quota API reports `has_ever_run: true` for GPU (some GPU session has been started on this account at some time) and nothing used or reserved this week.
+
+So no code change was made for this. Possible explanations, none confirmed:
+1. The account was not eligible for GPU at the time of the push. One [third-party report](https://github.com/data2dev/batteryCT_inspector/pull/13) says unverified accounts are run on CPU without a message. The account owner says it is phone verified and T4 x2 is selectable on kaggle.com; when it was verified is not recorded.
+2. A temporary or account-specific server-side decision (capacity or restriction).
+
+Ways to learn more, both yours to decide: one more approved `validate submit` (a GPU would mean the condition has passed, without naming it; another CPU session would mean it persists), or ask Kaggle support, quoting the stored metadata and image above. A CPU session uses no GPU quota, and the validator fails it rather than falling back.
+
+### 19.9 Second Kaggle run (2026-12-08/09): ran on GPU
+Run `c095886348a1`, same kernel and metadata as 19.8, session cap 1800 s. It stayed `queued` for about 3 hours, then ran: started 21:32:19 UTC on 2026-12-08, validator duration 172 s, kernel `complete`. Reports: `~/.tellpaint/reports/validation-fetch-*` (three downloads of the same run, identical results).
+
+| Milestone | Result |
+|---|---|
+| `script_execution` | `passed` |
+| `dataset_integrity` | `passed` (20/20 sha256) |
+| `environment_compatibility` | `warning` (0 blockers, 1 warning) |
+| `inference_readiness` | `not_performed` |
+
+- Host-side hash check, repeated on this machine from the downloaded report: 20/20 match the local pin, same model and revision, checksums hold, report complete, exit code 0.
+- GPU: 2 x Tesla T4, 14.56 GiB each (14.46 free); torch `2.11.0+cu130` (CUDA 13.0, supports sm_75); libcuda loads, cuDNN 92700. Accelerator requested `NvidiaTeslaT4`, got Tesla T4.
+- Environment: Python 3.13.16, Linux glibc 2.39, 4 CPUs, 31.3 GiB RAM (30.2 available).
+- Offline install: 31 wheels installed, 13 already in the image; wheel lock holds; 44 locked packages and torch as required; `Flux2KleinPipeline` imports with `HF_HUB_OFFLINE=1`. Tokenizer and scheduler load offline.
+- Warning: `precision`: bfloat16 tensor op works on `cuda:0`, but bf16 is emulated on a T4.
+- Memory estimate (estimate, not a measurement): about 9.5 GiB VRAM of 14.46 free, about 18.9 GiB RAM of 30.2 available.
+- GPU quota: 0.05 h used (30 h weekly total).
+
+**What this does not show:** the model was never loaded and nothing was generated, so inference readiness is unknown and `flux2-klein-4b` stays `validated=False`. It is not a production-readiness claim.
+**The earlier CPU run (19.8):** the cause is still not identified. The only change we know of is the time between runs; the account's phone verification date is not recorded.
