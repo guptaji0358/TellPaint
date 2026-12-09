@@ -25,7 +25,7 @@ def load(bridge, qapp):
     warnings = []
     engine = QQmlApplicationEngine()
     engine.warnings.connect(lambda ws: warnings.extend(w.toString() for w in ws))
-    engine.rootContext().setContextProperty("bridge", bridge)
+    entry.attach_editor(engine, bridge)
     engine.load(QUrl.fromLocalFile(str(entry.QML_MAIN)))
     qapp.processEvents()
     return engine, warnings
