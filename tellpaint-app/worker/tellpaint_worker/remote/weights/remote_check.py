@@ -53,7 +53,7 @@ def parse_listing(text: str) -> dict[str, int]:
         raise ListingError("listing_unreadable", f"the file list has no 'size' column: {head}")
     files: dict[str, int] = {}
     for row in csv.reader(lines[start + 1:]):
-        if not row or row[0].startswith("Warning"):   # CLI notices from stderr
+        if not row or row[0].startswith("Warning"):   # CLI notices from stderr; Windows CLI blank lines read as empty rows
             continue
         if len(row) != len(head):
             raise ListingError("listing_unreadable", f"unrecognised line in the file list: {','.join(row)[:100]!r}")

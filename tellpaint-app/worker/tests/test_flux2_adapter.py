@@ -71,6 +71,9 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(fk, "_import_pipeline_cls", lambda: FakePipe)
     FakePipe.calls, FakePipe.load_kwargs, FakePipe.offloaded, FakePipe.fail = [], None, False, None
     monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
+    # Mocked tests must not depend on this host's RAM/VRAM: gates pinned to 0 here, exercised explicitly elsewhere.
+    monkeypatch.setenv("TELLPAINT_FLUX2_MIN_RAM_GIB", "0")
+    monkeypatch.setenv("TELLPAINT_FLUX2_MIN_VRAM_GIB", "0")
     return torch
 
 
