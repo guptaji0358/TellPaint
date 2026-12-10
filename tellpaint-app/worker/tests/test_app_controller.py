@@ -45,6 +45,10 @@ def backend(name, kind="ai", available=True, validated=True, ops=("image.generat
 FLUX_CHECKS = {"dependencies": {"ok": True, "detail": "ok"}, "weights": {"ok": False, "detail": "absent"},
                "hardware": {"ok": None, "detail": "not checked"}, "validation": {"ok": False, "detail": "NOT validated"},
                "initialization": {"ok": False, "detail": "not loaded"}}
+# Weights/dependencies/hardware all present: lets a test isolate the *validation* gate from the eligibility gate.
+FLUX_READY_CHECKS = {"dependencies": {"ok": True, "detail": "ok"}, "weights": {"ok": True, "detail": "present"},
+                     "hardware": {"ok": True, "detail": "cuda"}, "validation": {"ok": True, "detail": "validated"},
+                     "initialization": {"ok": False, "detail": "not loaded"}}
 CAPS = [backend("flux2-klein-4b", available=False, validated=False, reason="weights not present locally", checks=FLUX_CHECKS),
         backend("opencv-classical", kind="classical", ops=("image.upscale",)),
         backend("sdxs-onnx-devonly", kind="dev"),
@@ -247,7 +251,7 @@ from PIL import Image  # noqa: E402
 
 def _edit_ctl(tmp_path, validated):
     flux = backend("flux2-klein-4b", available=True, validated=validated,
-                   ops=("image.generate", "image.edit"), checks=FLUX_CHECKS)
+                   ops=("image.generate", "image.edit"), checks=FLUX_READY_CHECKS if validated else FLUX_CHECKS)
     t = FakeTransport(caps=[flux, backend("opencv-classical", kind="classical", ops=("image.inpaint",))])
     c = AppController(t, workspace=str(tmp_path))
     c.refresh_backends()
@@ -291,8 +295,33 @@ def test_image_edit_validation_rejects_bad_requests_without_sending(tmp_path, pa
     assert not [m for m in t.sent if m["cmd"] == "run"]
 
 
+@pytest.mark.parametrize("params, expect", [
+    ({"prompt": "x", "width": 300}, "Width must be a multiple of"),
+    ({"prompt": "x", "height": 100}, "Height must be a multiple of"),
+    ({"prompt": "x", "width": True}, "Width must be a whole number"),
+    ({"prompt": "x", "height": "512"}, "Height must be a whole number"),
+    ({"prompt": "x", "seed": -1}, "Seed must be empty"),
+    ({"prompt": "x", "seed": 2**32}, "Seed must be empty"),
+    ({"prompt": "x", "seed": 1.5}, "Seed must be empty"),
+])
+def test_image_edit_rejects_bad_size_or_seed_before_sending(tmp_path, params, expect):
+    c, t = _edit_ctl(tmp_path, validated=True)
+    jid, errs = c.edit("image.edit", "src.png", None, params)
+    assert jid is None and any(expect in e for e in errs), errs
+    assert not [m for m in t.sent if m["cmd"] == "run"]
+
+
+def test_image_edit_omitted_or_null_size_is_not_sent(tmp_path):
+    c, t = _edit_ctl(tmp_path, validated=True)
+    jid, errs = c.edit("image.edit", "src.png", None,
+                       {"prompt": "x", "width": None, "height": None, "seed": None})
+    assert errs == [] and jid
+    p = [m for m in t.sent if m["cmd"] == "run"][0]["params"]
+    assert "width" not in p and "height" not in p and "seed" not in p
+
+
 def test_image_edit_result_completes_the_job_lifecycle(tmp_path):
-    flux = backend("flux2-klein-4b", available=True, validated=True, ops=("image.edit",), checks=FLUX_CHECKS)
+    flux = backend("flux2-klein-4b", available=True, validated=True, ops=("image.edit",), checks=FLUX_READY_CHECKS)
     t = FakeTransport(caps=[flux], on_run=happy_run)
     c = AppController(t, workspace=str(tmp_path))
     c.refresh_backends()

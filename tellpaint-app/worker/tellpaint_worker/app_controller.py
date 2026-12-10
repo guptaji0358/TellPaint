@@ -185,13 +185,16 @@ class Job:
     error: dict | None = None
 
 
-def validate_generation(prompt, width, height, seed, backend_limits=None) -> list[str]:
-    """Return human-readable problems; empty list means the request may be submitted."""
+def validate_dimensions_and_seed(width, height, seed, backend_limits=None, dims_optional=False) -> list[str]:
+    """Shared width/height/seed rules for every controller-side submission. Empty list means valid.
+
+    ``dims_optional`` skips a ``None`` width/height (image.edit defaults them to the source size).
+    """
     errs = []
-    if not isinstance(prompt, str) or not prompt.strip():
-        errs.append("Prompt is required.")
     lo, hi, mult = backend_limits or (DIM_MIN, DIM_MAX, DIM_MULTIPLE)
     for name, v in (("Width", width), ("Height", height)):
+        if v is None and dims_optional:
+            continue
         if isinstance(v, bool) or not isinstance(v, int):
             errs.append(f"{name} must be a whole number.")
         elif not (lo <= v <= hi) or v % mult:
@@ -199,6 +202,14 @@ def validate_generation(prompt, width, height, seed, backend_limits=None) -> lis
     if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int) or not (0 <= seed <= SEED_MAX)):
         errs.append(f"Seed must be empty or a whole number from 0 to {SEED_MAX}.")
     return errs
+
+
+def validate_generation(prompt, width, height, seed, backend_limits=None) -> list[str]:
+    """Return human-readable problems; empty list means the request may be submitted."""
+    errs = []
+    if not isinstance(prompt, str) or not prompt.strip():
+        errs.append("Prompt is required.")
+    return errs + validate_dimensions_and_seed(width, height, seed, backend_limits)
 
 
 class AppController:
@@ -375,8 +386,12 @@ class AppController:
                         continue
                     if not rp.is_file():
                         errs.append(f"Reference file not found: {r}")
+            # Width/height/seed use the same rules as generation; an omitted (None) size defaults to the source size.
+            errs.extend(validate_dimensions_and_seed(rq.get("width"), rq.get("height"), rq.get("seed"),
+                                                     dims_optional=True))
             # Only the documented image.edit fields are forwarded; mask is never part of an AI edit.
-            rq = {k: rq[k] for k in ("prompt", "seed", "width", "height", "references") if k in rq}
+            rq = {k: rq[k] for k in ("prompt", "seed", "width", "height", "references")
+                  if k in rq and rq[k] is not None}
             rq["prompt"] = prompt if isinstance(prompt, str) else ""
         if errs:
             return None, errs
