@@ -100,9 +100,9 @@ def test_load_is_offline_local_only_bf16_with_offload_and_cached(env):
     path, kw = FakePipe.load_kwargs
     assert kw["local_files_only"] is True and kw["torch_dtype"] == "torch.bfloat16"
     assert FakePipe.offloaded and fk.os.environ["HF_HUB_OFFLINE"] == "1"
-    first = b._pipe
+    first = b._life.obj
     b.run("image.generate", ctx(steps=1, width=256, height=256), {})
-    assert b._pipe is first
+    assert b._life.obj is first
 
 
 def test_falls_back_to_fp16_when_bf16_unsupported(env):
@@ -118,7 +118,7 @@ def test_param_validation_rejects_before_any_model_load(env, bad):
     b = Flux2KleinBackend()
     with pytest.raises(ValidationError):
         b.run("image.generate", ctx(**bad), {})
-    assert FakePipe.load_kwargs is None and b._pipe is None
+    assert FakePipe.load_kwargs is None and b._life.obj is None
 
 
 def test_validate_params_defaults():

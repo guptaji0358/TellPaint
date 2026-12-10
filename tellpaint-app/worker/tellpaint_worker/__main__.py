@@ -31,7 +31,7 @@ def emit(obj: dict) -> None:
 
 
 def main() -> int:
-    reg = Registry()
+    reg = Registry(on_event=emit)  # lifecycle events go to stdout as {"event":"lifecycle",...}
     q: "queue.Queue[dict | None]" = queue.Queue()
     cancelled: set[str] = set()
     # Job IDs accepted and not yet finished (pending or running). Guarded by state_lock.

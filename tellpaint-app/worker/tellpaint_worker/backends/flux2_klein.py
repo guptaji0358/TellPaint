@@ -25,6 +25,7 @@ import numpy as np
 from .. import resources
 from ..backend import OpContext, OpResult
 from ..errors import BackendUnavailable, ValidationError
+from ..lifecycle import ModelLifecycle, State
 from .flux2_klein_config import (  # re-exported: tests and tooling import these names from this module
     DEFAULT_GUIDANCE, DEFAULT_HEIGHT, DEFAULT_STEPS, DEFAULT_WIDTH, DIM_MAX, DIM_MIN, DIM_MULTIPLE, ENV_MIN_RAM,
     ENV_MIN_VRAM, ENV_WEIGHTS_DIR, MAX_GUIDANCE, MAX_IMAGES, MAX_STEPS, REPO_ID, thresholds_from_env, validate_limits)
@@ -179,16 +180,20 @@ class Flux2KleinBackend:
     requirements = {"min_vram_gib": 12.0, "min_ram_gib": 24.0}
     _PACKAGES = ("torch", "diffusers", "transformers", "accelerate")
 
-    def __init__(self, dtype: str | None = None):
+    def __init__(self, dtype: str | None = None, on_event=None):
         # dtype None keeps the production default (bf16 when CUDA reports support, else fp16).
         # "float16" forces fp16 with no fallback to bf16 (used by the Task 15 load test only).
         if dtype not in (None, "float16", "bfloat16"):
             raise ValidationError(f"flux2: unsupported dtype {dtype!r}")
         self._dtype_policy = dtype
-        self._pipe = None
+        self._life = ModelLifecycle(self.name, on_event)  # owns the cached pipeline and its state
+        self._gen_lock = threading.Lock()                 # one generation at a time on the shared pipeline
         self._dtype_name = None
         self._device: dict[str, Any] = {}
-        self._lock = threading.Lock()
+
+    @property
+    def state(self) -> State:
+        return self._life.state
 
     def _torch_or_none(self):
         try:
@@ -269,7 +274,7 @@ class Flux2KleinBackend:
 
     def is_loaded(self) -> bool:
         """True once weights are resident in this worker process. Never loads anything."""
-        return self._pipe is not None
+        return self._life.state is State.READY
 
     def checks(self) -> dict:
         """Per-check status for the UI. Cheap: no weights are loaded; torch is imported only if installed."""
@@ -316,13 +321,12 @@ class Flux2KleinBackend:
                 out["hardware"] = {"ok": None, "detail": f"Not checked: torch import failed ({type(e).__name__})."}
         out["validation"] = {"ok": bool(self.validated), "detail": "" if self.validated else
                              "NOT validated on real hardware."}
-        out["initialization"] = {"ok": self._pipe is not None, "detail": "" if self._pipe is not None else "Not loaded."}
+        out["initialization"] = {"ok": self.is_loaded(), "detail": "" if self.is_loaded() else "Not loaded."}
         return out
 
     def _load(self):
-        with self._lock:
-            if self._pipe is not None:
-                return self._pipe
+        """Return the cached pipeline, loading it at most once. A failed load is retried on the next call."""
+        def loader():
             os.environ["HF_HUB_OFFLINE"] = "1"  # belt and braces: no network even if a code path ignores local_files_only
             torch = _import_torch()
             if self._dtype_policy == "float16":
@@ -343,10 +347,21 @@ class Flux2KleinBackend:
             self._dtype_name = str(dtype).replace("torch.", "")
             gpu = resources.cuda_devices(torch)
             self._device = gpu["devices"][0] if gpu["devices"] else {}
-            self._pipe = pipe
             log.info("flux2 loaded in %.1fs dtype=%s device=%s", time.monotonic() - t0, self._dtype_name,
                      self._device.get("name"))
             return pipe
+        return self._life.initialize(loader)
+
+    def unload(self) -> bool:
+        """Release the pipeline and GPU cache. Refused while a generation holds a lease."""
+        def release(pipe):
+            try:
+                torch = _import_torch()
+                del pipe
+                torch.cuda.empty_cache()
+            except Exception:
+                pass
+        return self._life.unload(release)
 
     def run(self, op, ctx: OpContext, inputs):
         if op not in self.operations:
@@ -372,6 +387,15 @@ class Flux2KleinBackend:
                                           "reference_count": len(refs), "mask_used": False})
 
     def _generate(self, ctx: OpContext, q: dict, pipe_inputs: dict, meta_extra: dict):
+        # Queued requests wait for the generation lock but stay cancellable.
+        while not self._gen_lock.acquire(timeout=0.1):
+            ctx.check_cancel()
+        try:
+            return self._generate_locked(ctx, q, pipe_inputs, meta_extra)
+        finally:
+            self._gen_lock.release()
+
+    def _generate_locked(self, ctx: OpContext, q: dict, pipe_inputs: dict, meta_extra: dict):
         ok, why = self.available()
         if not ok:
             raise BackendUnavailable(why, "run diagnostics() for the full resource report")
@@ -390,9 +414,10 @@ class Flux2KleinBackend:
         gen = None if q["seed"] is None else torch.Generator("cpu").manual_seed(q["seed"])
         ctx.report_phase("generating")
         try:
-            out = pipe(prompt=q["prompt"], height=q["height"], width=q["width"], num_inference_steps=steps,
-                       guidance_scale=q["guidance"], num_images_per_prompt=q["num_images"], generator=gen,
-                       output_type="pil", callback_on_step_end=on_step, **pipe_inputs)
+            with self._life.lease() as leased:  # unload() is refused while this generation runs
+                out = leased(prompt=q["prompt"], height=q["height"], width=q["width"], num_inference_steps=steps,
+                             guidance_scale=q["guidance"], num_images_per_prompt=q["num_images"], generator=gen,
+                             output_type="pil", callback_on_step_end=on_step, **pipe_inputs)
         except torch.cuda.OutOfMemoryError as e:
             torch.cuda.empty_cache()
             log.warning("flux2 CUDA OOM at %sx%s x%s", q["width"], q["height"], q["num_images"])
