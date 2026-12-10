@@ -231,14 +231,22 @@ class AppController:
         return job_id, []
 
     # ---- image editing (deterministic classical operations on an existing image) ---------------
-    EDIT_OPS = ("image.inpaint", "image.outpaint", "image.upscale", "image.denoise", "image.adjust")
+    EDIT_OPS = ("image.inpaint", "image.outpaint", "image.upscale", "image.denoise", "image.adjust", "image.edit")
+    AI_EDIT_OPS = ("image.edit",)  # generative edits: prompt-driven, never mask-conditioned, need an AI backend
+    AI_EDIT_BACKEND = "flux2-klein-4b"
+    MAX_EDIT_REFERENCES = 3
 
     def edit(self, op: str, image: str, mask: str | None, params: dict | None = None,
-             backend: str = "opencv-classical") -> tuple[str | None, list[str]]:
-        """Submit a classical edit. ``image``/``mask`` are paths inside the workspace (relative or absolute).
+             backend: str | None = None) -> tuple[str | None, list[str]]:
+        """Submit an edit. ``image``/``mask`` are paths inside the workspace (relative or absolute).
 
-        Validates op, backend, path sandboxing, file existence and image/mask size equality before sending.
+        Classical ops default to ``opencv-classical``; ``image.edit`` defaults to the FLUX.2 backend and is
+        refused unless that backend is selectable (available AND validated). Validates op, backend, path
+        sandboxing, file existence, prompt and reference images before sending. No mask is ever sent with
+        ``image.edit``.
         """
+        if backend is None:
+            backend = self.AI_EDIT_BACKEND if op in self.AI_EDIT_OPS else "opencv-classical"
         from pathlib import Path
 
         from PIL import Image
@@ -275,12 +283,32 @@ class AppController:
                         f"{sizes['image'][0]}x{sizes['image'][1]}.")
         if op == "image.inpaint" and not mask:
             errs.append("Inpainting needs a mask.")
+        rq = dict(params or {})
+        if op in self.AI_EDIT_OPS:
+            prompt = rq.get("prompt")
+            if not isinstance(prompt, str) or not prompt.strip():
+                errs.append("AI edit needs a non-empty prompt.")
+            refs = rq.get("references") or []
+            if not isinstance(refs, list) or len(refs) > self.MAX_EDIT_REFERENCES or not all(
+                    isinstance(r, str) and r for r in refs):
+                errs.append(f"References must be a list of at most {self.MAX_EDIT_REFERENCES} image paths.")
+            else:
+                for r in refs:
+                    try:
+                        rp = resolve_in_workspace(ws, r)
+                    except ValidationError as e:
+                        errs.append(f"Reference path rejected: {e}")
+                        continue
+                    if not rp.is_file():
+                        errs.append(f"Reference file not found: {r}")
+            # Only the documented image.edit fields are forwarded; mask is never part of an AI edit.
+            rq = {k: rq[k] for k in ("prompt", "seed", "width", "height", "references") if k in rq}
+            rq["prompt"] = prompt if isinstance(prompt, str) else ""
         if errs:
             return None, errs
         if not self.t.alive():
             return None, ["Worker is not running; reopen the app to start it."]
         job_id = f"job{next(self._ids)}"
-        rq = dict(params or {})
         rq.update({"image": image, "backend": backend, "out_dir": "outputs"})
         if op == "image.inpaint":
             rq["mask"] = mask

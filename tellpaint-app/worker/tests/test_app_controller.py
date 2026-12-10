@@ -239,3 +239,65 @@ def test_resource_snapshot_has_no_fabricated_gpu_when_nvidia_smi_missing(monkeyp
     assert snap["gpus"] is None
     assert snap["unavailable"]["gpu"] == "nvidia-smi not found"
     assert snap["cuda_available"] is None
+
+
+# ---- image.edit (FLUX.2 generative edit) request construction and eligibility --------------------
+from PIL import Image  # noqa: E402
+
+
+def _edit_ctl(tmp_path, validated):
+    flux = backend("flux2-klein-4b", available=True, validated=validated,
+                   ops=("image.generate", "image.edit"), checks=FLUX_CHECKS)
+    t = FakeTransport(caps=[flux, backend("opencv-classical", kind="classical", ops=("image.inpaint",))])
+    c = AppController(t, workspace=str(tmp_path))
+    c.refresh_backends()
+    Image.new("RGB", (32, 32)).save(tmp_path / "src.png")
+    Image.new("RGB", (32, 32)).save(tmp_path / "ref.png")
+    return c, t
+
+
+def test_image_edit_refused_while_flux_unvalidated_and_nothing_is_sent(tmp_path):
+    c, t = _edit_ctl(tmp_path, validated=False)
+    jid, errs = c.edit("image.edit", "src.png", None, {"prompt": "make it blue"})
+    assert jid is None and errs and "flux2-klein-4b" in errs[0] and "validated" in errs[0].lower()
+    assert not [m for m in t.sent if m["cmd"] == "run"]
+
+
+def test_image_edit_request_carries_prompt_seed_refs_and_never_a_mask(tmp_path):
+    c, t = _edit_ctl(tmp_path, validated=True)
+    jid, errs = c.edit("image.edit", "src.png", "masks/ignored.png",
+                       {"prompt": " blue sky ", "seed": 7, "width": 512, "height": 512,
+                        "references": ["ref.png"], "steps": 999, "allow_test": True})
+    assert errs == [] and jid
+    run = [m for m in t.sent if m["cmd"] == "run"][0]
+    assert run["op"] == "image.edit" and run["id"] == jid and run["workspace"] == str(tmp_path)
+    p = run["params"]
+    assert set(p) == {"prompt", "seed", "width", "height", "references", "image", "backend", "out_dir"}
+    assert p["prompt"] == " blue sky " and p["seed"] == 7 and p["references"] == ["ref.png"]
+    assert p["backend"] == "flux2-klein-4b" and p["image"] == "src.png" and "mask" not in p
+
+
+@pytest.mark.parametrize("params, expect", [
+    ({}, "prompt"),
+    ({"prompt": "   "}, "prompt"),
+    ({"prompt": "x", "references": ["a", "b", "c", "d"]}, "at most 3"),
+    ({"prompt": "x", "references": ["missing.png"]}, "not found"),
+    ({"prompt": "x", "references": ["../escape.png"]}, "rejected"),
+])
+def test_image_edit_validation_rejects_bad_requests_without_sending(tmp_path, params, expect):
+    c, t = _edit_ctl(tmp_path, validated=True)
+    jid, errs = c.edit("image.edit", "src.png", None, params)
+    assert jid is None and any(expect in e for e in errs), errs
+    assert not [m for m in t.sent if m["cmd"] == "run"]
+
+
+def test_image_edit_result_completes_the_job_lifecycle(tmp_path):
+    flux = backend("flux2-klein-4b", available=True, validated=True, ops=("image.edit",), checks=FLUX_CHECKS)
+    t = FakeTransport(caps=[flux], on_run=happy_run)
+    c = AppController(t, workspace=str(tmp_path))
+    c.refresh_backends()
+    Image.new("RGB", (32, 32)).save(tmp_path / "src.png")
+    jid, errs = c.edit("image.edit", "src.png", None, {"prompt": "x"})
+    assert errs == []
+    c.pump()
+    assert c.jobs[jid].state == "completed" and c.jobs[jid].op == "image.edit"

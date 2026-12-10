@@ -1,19 +1,23 @@
 {
   "id": "git-commit-push",
-  "name": "Commit named paths and push the current branch",
-  "description": "Stages only the named root-relative paths, commits them with the user's message plus the attribution line, and pushes the current branch to origin. Refuses when unrelated files are already staged.",
+  "name": "Git commit and push (named paths only)",
   "version": "1.0.0",
+  "description": "Stage only the named root-relative paths, commit them with the given message plus the attribution line, and push the current branch to origin unless push is false.",
   "risk": 2,
-  "validation_status": "tested",
-  "entry": "automation/scripts/git_commit_push.py",
-  "timeout_seconds": 120,
-  "inputs": {
-    "paths": "string, required: comma-separated root-relative files or folders. Never empty, never '.', no absolute paths, no '..'.",
-    "message": "string, required: the commit message, in the user's own words. The attribution line is appended by the script.",
-    "push": "boolean, optional, default true: set false to commit only."
+  "entry": "python .claude/lias/cli.py automation run git-commit-push --allow-risk 2 --args '<json>'",
+  "input_schema": {
+    "paths": "string, required: comma-separated root-relative files or folders; never empty, never '.'",
+    "message": "string, required: commit subject/body as the user wrote it",
+    "push": "boolean, optional, default true"
   },
-  "output": "JSON {status, result: {ok, commit, pushed, branch, staged}, error, detail}",
-  "attribution": "Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>",
-  "dependencies": ["git"],
-  "cache_policy": "none (state-changing)"
+  "output_schema": {
+    "automation_id": "string",
+    "status": "success | error",
+    "duration_ms": "integer",
+    "result": {"ok": "boolean", "commit": "string|null", "pushed": "boolean", "branch": "string|null"},
+    "error": "object|null"
+  },
+  "timeout_seconds": 120,
+  "working_directory": "repository root",
+  "validation_status": "manual-tested"
 }

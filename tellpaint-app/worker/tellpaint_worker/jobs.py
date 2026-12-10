@@ -10,7 +10,7 @@ from .imageio import load_mask, load_rgb, resolve_in_workspace, save_png
 from .registry import OP_SCHEMAS, Registry
 
 
-def run_job(reg: Registry, req: dict, progress, check_cancel) -> dict:
+def run_job(reg: Registry, req: dict, progress, check_cancel, phase=None) -> dict:
     op = req.get("op")
     if op not in OP_SCHEMAS:
         raise ValidationError(f"unknown operation: {op}")
@@ -32,7 +32,6 @@ def run_job(reg: Registry, req: dict, progress, check_cancel) -> dict:
             raise ValidationError("missing parameter: mask")
         inputs["mask"] = load_mask(resolve_in_workspace(ws, params["mask"]), inputs["image"].shape[:2])
     if op == "image.edit":
-        # Mask-conditioned editing is deliberately out of scope for image.edit (known limitation).
         if params.get("mask") not in (None, ""):
             raise ValidationError("mask-conditioned editing is not supported by image.edit",
                                   "use image.inpaint (classical, pixel-locked) or remove the mask parameter")
@@ -42,7 +41,7 @@ def run_job(reg: Registry, req: dict, progress, check_cancel) -> dict:
         inputs["references"] = [load_rgb(resolve_in_workspace(ws, r)) for r in refs]
     out_dir = resolve_in_workspace(ws, params.get("out_dir", "outputs"))
     check_cancel()
-    res = backend.run(op, OpContext(params, progress, check_cancel, str(ws)), inputs)
+    res = backend.run(op, OpContext(params, progress, check_cancel, str(ws), phase), inputs)
     job_id = req.get("id") or uuid.uuid4().hex[:8]
     artifacts = []
     for i, arr in enumerate(res.images):

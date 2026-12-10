@@ -15,6 +15,13 @@ class OpContext:
     progress: ProgressFn
     check_cancel: Callable[[], None]  # raises Cancelled
     workspace: str = ""  # job workspace (used by remote backends for job records); empty if unknown
+    # Optional lifecycle phase reporter: phase names are "initializing", "loading_model", "ready", "generating".
+    # Backends call it only at real transitions; None when the caller does not track phases.
+    phase: Callable[[str], None] | None = None
+
+    def report_phase(self, name: str) -> None:
+        if self.phase is not None:
+            self.phase(name)
 
 
 @dataclass
