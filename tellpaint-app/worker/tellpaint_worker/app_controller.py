@@ -175,6 +175,7 @@ class Job:
     id: str
     prompt: str
     backend: str
+    op: str = "image.generate"
     state: str = "queued"
     step: int | None = None
     total: int | None = None
@@ -303,6 +304,93 @@ class AppController:
         self.t.send({"cmd": "run", "id": job_id, "op": "image.generate", "workspace": self.workspace, "params": params})
         return job_id, []
 
+    # ---- image editing (deterministic classical operations on an existing image) ---------------
+    EDIT_OPS = ("image.inpaint", "image.outpaint", "image.upscale", "image.denoise", "image.adjust", "image.edit")
+    AI_EDIT_OPS = ("image.edit",)  # generative edits: prompt-driven, never mask-conditioned, need an AI backend
+    AI_EDIT_BACKEND = "flux2-klein-4b"
+    MAX_EDIT_REFERENCES = 3
+
+    def edit(self, op: str, image: str, mask: str | None, params: dict | None = None,
+             backend: str | None = None) -> tuple[str | None, list[str]]:
+        """Submit an edit. ``image``/``mask`` are paths inside the workspace (relative or absolute).
+
+        Classical ops default to ``opencv-classical``; ``image.edit`` defaults to the FLUX.2 backend and is
+        refused unless that backend is selectable (available AND validated). Validates op, backend, path
+        sandboxing, file existence, prompt and reference images before sending. No mask is ever sent with
+        ``image.edit``.
+        """
+        if backend is None:
+            backend = self.AI_EDIT_BACKEND if op in self.AI_EDIT_OPS else "opencv-classical"
+        from pathlib import Path
+
+        from PIL import Image
+
+        from .errors import ValidationError
+        from .imageio import resolve_in_workspace
+
+        if op not in self.EDIT_OPS:
+            return None, [f"Operation '{op}' is not an editing operation."]
+        row = next((r for r in self.backends if r.name == backend), None)
+        if row is None or not row.selectable or op not in row.operations:
+            return None, [f"Backend '{backend}' cannot run {op}: {row.block_reason if row else 'unknown backend'}."]
+        ws = Path(self.workspace)
+        errs: list[str] = []
+        sizes = {}
+        for label, p in (("image", image), ("mask", mask if op == "image.inpaint" else None)):
+            if p is None:
+                continue
+            try:
+                rp = resolve_in_workspace(ws, p)
+            except ValidationError as e:
+                errs.append(f"{label.capitalize()} path rejected: {e}")
+                continue
+            if not rp.is_file():
+                errs.append(f"{label.capitalize()} file not found: {p}")
+                continue
+            try:
+                with Image.open(rp) as im:
+                    sizes[label] = im.size
+            except Exception as e:
+                errs.append(f"{label.capitalize()} is not a readable image: {e}")
+        if "image" in sizes and "mask" in sizes and sizes["image"] != sizes["mask"]:
+            errs.append(f"Mask size {sizes['mask'][0]}x{sizes['mask'][1]} does not match image size "
+                        f"{sizes['image'][0]}x{sizes['image'][1]}.")
+        if op == "image.inpaint" and not mask:
+            errs.append("Inpainting needs a mask.")
+        rq = dict(params or {})
+        if op in self.AI_EDIT_OPS:
+            prompt = rq.get("prompt")
+            if not isinstance(prompt, str) or not prompt.strip():
+                errs.append("AI edit needs a non-empty prompt.")
+            refs = rq.get("references") or []
+            if not isinstance(refs, list) or len(refs) > self.MAX_EDIT_REFERENCES or not all(
+                    isinstance(r, str) and r for r in refs):
+                errs.append(f"References must be a list of at most {self.MAX_EDIT_REFERENCES} image paths.")
+            else:
+                for r in refs:
+                    try:
+                        rp = resolve_in_workspace(ws, r)
+                    except ValidationError as e:
+                        errs.append(f"Reference path rejected: {e}")
+                        continue
+                    if not rp.is_file():
+                        errs.append(f"Reference file not found: {r}")
+            # Only the documented image.edit fields are forwarded; mask is never part of an AI edit.
+            rq = {k: rq[k] for k in ("prompt", "seed", "width", "height", "references") if k in rq}
+            rq["prompt"] = prompt if isinstance(prompt, str) else ""
+        if errs:
+            return None, errs
+        if not self.t.alive():
+            return None, ["Worker is not running; reopen the app to start it."]
+        job_id = f"job{next(self._ids)}"
+        rq.update({"image": image, "backend": backend, "out_dir": "outputs"})
+        if op == "image.inpaint":
+            rq["mask"] = mask
+        self.jobs[job_id] = Job(id=job_id, prompt="", backend=backend, op=op, meta={"input": image, "mask": mask})
+        self.order.append(job_id)
+        self.t.send({"cmd": "run", "id": job_id, "op": op, "workspace": self.workspace, "params": rq})
+        return job_id, []
+
     def cancel(self, job_id: str) -> bool:
         j = self.jobs.get(job_id)
         if j is None or j.state in TERMINAL_STATES or j.cancel_requested:
@@ -333,7 +421,8 @@ class AppController:
             j.state = "generating"
             j.step, j.total = ev.get("step"), ev.get("total")
         elif kind == "result" and j:
-            j.state, j.artifacts, j.meta = "completed", ev.get("artifacts", []), ev.get("meta", {})
+            j.state, j.artifacts = "completed", ev.get("artifacts", [])
+            j.meta = {**j.meta, **(ev.get("meta") or {})}
         elif kind == "error" and j:
             err = ev.get("error") or {}
             j.error = err

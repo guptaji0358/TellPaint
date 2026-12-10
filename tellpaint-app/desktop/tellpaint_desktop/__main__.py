@@ -55,6 +55,18 @@ def _make_controller(python: str, worker_dir: Path | str | None, workspace: Path
         return None, f"Could not start the worker ({type(e).__name__}): {e}. {INSTALL_HINT}"
 
 
+def attach_editor(engine, bridge):
+    """Expose ``bridge`` and the image-editing workspace (``editor`` + ``image://mask``) to QML."""
+    from tellpaint_desktop.editor import EditorBridge, MaskImageProvider
+
+    editor = EditorBridge(bridge)
+    engine.addImageProvider("mask", MaskImageProvider(editor))
+    engine.rootContext().setContextProperty("bridge", bridge)
+    engine.rootContext().setContextProperty("editor", editor)
+    engine._tp_editor = editor  # keep the Python object alive as long as the engine
+    return editor
+
+
 def main(argv: list[str] | None = None) -> int:
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
 
@@ -72,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     bridge = Bridge(controller, startup_error=error)
 
     engine = QQmlApplicationEngine()
-    engine.rootContext().setContextProperty("bridge", bridge)
+    attach_editor(engine, bridge)
     engine.load(QUrl.fromLocalFile(str(QML_MAIN)))
     if not engine.rootObjects():
         print("TellPaint: QML failed to load; see the messages above.", file=sys.stderr)

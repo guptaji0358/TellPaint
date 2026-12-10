@@ -75,7 +75,7 @@ class Bridge(QObject):
             p = a.get("path") if isinstance(a, dict) else str(a)
             if p:
                 artifacts.append(p)
-        return {"id": j.id, "prompt": j.prompt, "backend": j.backend, "state": j.state, "step": j.step,
+        return {"id": j.id, "op": j.op, "prompt": j.prompt, "backend": j.backend, "state": j.state, "step": j.step,
                 "total": j.total, "cancel_requested": j.cancel_requested, "artifacts": artifacts,
                 "error": j.error}
 
