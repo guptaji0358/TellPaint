@@ -198,3 +198,14 @@ def test_stdio_cancel_command_stops_running_job(tmp_path):
     errs = [e for e in events if e["event"] == "error" and e["id"] == "x"]
     assert errs and errs[0]["error"]["code"] == "cancelled"
     assert sum(1 for e in events if e["event"] == "progress" and e["id"] == "x") < 8
+
+
+@pytest.mark.parametrize("job_id", ['q"uo\te job', "../escape", "a/b", "CON", "x" * 200])
+def test_unsafe_job_id_yields_a_valid_output_file(tmp_path, job_id):
+    rq = {"op": "image.generate", "id": job_id, "params": {"prompt": "p", "allow_test": True,
+                                                          "width": 64, "height": 64, "num_images": 1}}
+    res = run_job(Registry(), dict(rq, workspace=str(tmp_path)), _noop, _noop)
+    (art,) = res["artifacts"]
+    path = Path(art["path"])
+    assert path.is_file() and path.parent == tmp_path / "outputs"
+    assert len(path.name) <= 120

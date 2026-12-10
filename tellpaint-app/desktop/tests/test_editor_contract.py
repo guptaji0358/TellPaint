@@ -51,10 +51,10 @@ def test_editor_and_controller_edit_ops_are_the_contract_edit_ops():
         assert op in SPEC_OPS, op
         assert SPEC_OPS[op]["tier"] == "compute", op
         assert SPEC_OPS[op]["needs_image"] is True, op
-    # The editor and the controller expose the same set of ops, and it is the spec's image-to-image set
-    # minus the generation/conditioned ops (image.generate, image.edit) that the editor does not submit.
+    # The editor offers every image-input op (classical ops plus the AI-gated image.edit), exactly as the controller
+    # routes them and as the canonical spec defines them.
     assert set(EDIT_OPS) == set(AppController.EDIT_OPS)
-    assert set(EDIT_OPS) == {op for op in SPEC_OPS if SPEC_OPS[op]["needs_image"]} - {"image.edit"}
+    assert set(EDIT_OPS) == {op for op in SPEC_OPS if SPEC_OPS[op]["needs_image"]}
 
 
 def test_editor_sends_mask_only_for_ops_whose_worker_schema_needs_one():
@@ -86,8 +86,10 @@ def test_editor_refuses_image_edit_because_the_controller_does_not_submit_it(tmp
     Image.fromarray(arr).save(src)
     assert ed.openImage(str(src)) == ""
     r = json.loads(ed.runEdit("image.edit", json.dumps({"prompt": "make it blue"})))
+    # No validated AI backend is offered, so the controller refuses before anything reaches the worker.
     assert r["job_id"] is None
-    assert any("not an editing operation" in e for e in r["errors"]), r
+    assert any("flux2-klein-4b" in e for e in r["errors"]), r
+    assert not [m for m in t.sent if m.get("cmd") == "run"]
 
 
 class StubEditBackend:

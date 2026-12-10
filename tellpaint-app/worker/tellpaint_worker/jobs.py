@@ -1,6 +1,8 @@
 """Run one job: validate -> select backend -> load inputs -> run -> save artifacts."""
 from __future__ import annotations
 
+import hashlib
+import re
 import uuid
 from pathlib import Path
 
@@ -8,6 +10,21 @@ from .backend import OpContext
 from .errors import Cancelled, ValidationError
 from .imageio import load_mask, load_rgb, resolve_in_workspace, save_png
 from .registry import OP_SCHEMAS, Registry
+
+
+_UNSAFE_CHARS = re.compile(r"[^A-Za-z0-9_-]")
+
+
+def _filename_token(job_id: str) -> str:
+    """Make a job id safe as a filename component (no separators, quotes, or Windows-reserved characters).
+
+    Ids that are already safe are used unchanged. Otherwise the id is sanitised and a short hash of the original
+    is appended, so two different ids cannot map to the same file.
+    """
+    safe = _UNSAFE_CHARS.sub("_", job_id)[:64]
+    if safe == job_id:
+        return safe
+    return f"{safe}-{hashlib.sha256(job_id.encode('utf-8')).hexdigest()[:8]}"
 
 
 def run_job(reg: Registry, req: dict, progress, check_cancel, phase=None) -> dict:
@@ -42,9 +59,10 @@ def run_job(reg: Registry, req: dict, progress, check_cancel, phase=None) -> dic
     out_dir = resolve_in_workspace(ws, params.get("out_dir", "outputs"))
     check_cancel()
     res = backend.run(op, OpContext(params, progress, check_cancel, str(ws), phase), inputs)
-    job_id = req.get("id") or uuid.uuid4().hex[:8]
+    job_id = str(req.get("id") or uuid.uuid4().hex[:8])
+    token = _filename_token(job_id)
     artifacts = []
     for i, arr in enumerate(res.images):
-        path = save_png(arr, out_dir / f"{op.replace('.', '_')}_{job_id}_{i}.png")
+        path = save_png(arr, out_dir / f"{op.replace('.', '_')}_{token}_{i}.png")
         artifacts.append({"path": str(path), "width": int(arr.shape[1]), "height": int(arr.shape[0])})
     return {"artifacts": artifacts, "meta": res.meta}

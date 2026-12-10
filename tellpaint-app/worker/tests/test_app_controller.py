@@ -245,9 +245,17 @@ def test_resource_snapshot_has_no_fabricated_gpu_when_nvidia_smi_missing(monkeyp
 from PIL import Image  # noqa: E402
 
 
+# Checks for a FLUX backend whose dependencies, weights and hardware are all present, so only the validation gate
+# decides eligibility. FLUX_CHECKS above (weights absent) would block for an unrelated reason.
+FLUX_PRESENT_CHECKS = {"installed": {"ok": True, "detail": "ok"}, "dependencies": {"ok": True, "detail": "ok"},
+                       "weights": {"ok": True, "detail": "present"}, "hardware": {"ok": True, "detail": "stub GPU"},
+                       "validation": {"ok": False, "detail": "NOT validated"},
+                       "initialization": {"ok": False, "detail": "not loaded"}}
+
+
 def _edit_ctl(tmp_path, validated):
     flux = backend("flux2-klein-4b", available=True, validated=validated,
-                   ops=("image.generate", "image.edit"), checks=FLUX_CHECKS)
+                   ops=("image.generate", "image.edit"), checks=FLUX_PRESENT_CHECKS)
     t = FakeTransport(caps=[flux, backend("opencv-classical", kind="classical", ops=("image.inpaint",))])
     c = AppController(t, workspace=str(tmp_path))
     c.refresh_backends()
@@ -292,7 +300,7 @@ def test_image_edit_validation_rejects_bad_requests_without_sending(tmp_path, pa
 
 
 def test_image_edit_result_completes_the_job_lifecycle(tmp_path):
-    flux = backend("flux2-klein-4b", available=True, validated=True, ops=("image.edit",), checks=FLUX_CHECKS)
+    flux = backend("flux2-klein-4b", available=True, validated=True, ops=("image.edit",), checks=FLUX_PRESENT_CHECKS)
     t = FakeTransport(caps=[flux], on_run=happy_run)
     c = AppController(t, workspace=str(tmp_path))
     c.refresh_backends()
