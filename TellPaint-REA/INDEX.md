@@ -16,7 +16,6 @@
 
 ### `01-research-and-analysis/`
 - [chatgpt-image-research-2026-12-09.md](./01-research-and-analysis/chatgpt-image-research-2026-12-09.md) — Dated refresh (2026-12-09): official OpenAI model/API evidence, source register, conflicts (partial; pricing and Help Center not fully read)
-- [TELLPAINT_IMPLEMENTATION_MATRIX_2026-12-09.md](./06-capabilities-and-features/TELLPAINT_IMPLEMENTATION_MATRIX_2026-12-09.md) — Code-backed capability matrix for `tellpaint-app` (test counts and evidence as of 2026-12-09; FLUX.2 and GPU work not validated)
 - [chatgpt-image-evolution.md](./01-research-and-analysis/chatgpt-image-evolution.md) — Evolution of ChatGPT image generation from `dall-e` to `gpt-image-2.6`
 - [chatgpt-observable-capabilities.md](./01-research-and-analysis/chatgpt-observable-capabilities.md) — Observable ChatGPT image generation and editing capabilities
 - [chatgpt-backend-hypotheses.md](./01-research-and-analysis/chatgpt-backend-hypotheses.md) — Verified facts vs. architectural hypotheses for ChatGPT's backend

@@ -1,23 +1,19 @@
 # Build, run, test (Windows)
 
-Verified on: Windows 11, Python 3.13, CMake 3.30.5 (Qt-bundled, `C:/Qt/Tools/CMake_64`), Ninja (`C:/Qt/Tools/Ninja`), MSYS2 g++ 16.2 (ucrt64), no GPU. No MSVC. The engine does not link Qt.
+Verified on: Windows 11, Python 3.13, MSYS2 g++ 16.2 (ucrt64), no GPU. CMake/MSVC/Qt C++ were NOT available.
 
 ```powershell
-# Engine: configure + build with CMake/Ninja (g++ from PATH)
-cd tellpaint-app/engine
-cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-./build/engine_tests.exe        # engine unit tests, prints "engine tests passed"
-
+# Regenerate operation contracts after editing contracts/operations.json (ADR-001)
+cd tellpaint-app; python contracts/generate_contracts.py          # `--check` only verifies (exit 1 on drift)
 # Worker tests (275)
-cd ../worker; python -I -m pytest -q
-
-# Engine -> worker integration tests (14: e2e + vertical slice + contract consistency)
+cd worker; python -I -m pytest -q
+# Engine build + unit tests (g++ on PATH)
+cd ../engine; mkdir -p build; g++ -std=c++20 -Wall -Wextra tests/engine_tests.cpp -o build/engine_tests.exe; ./build/engine_tests.exe
+g++ -std=c++20 -Wall -Wextra src/main.cpp -o build/tellpaint-engine.exe
+# Engine -> worker integration + contract consistency (tests/)
 cd ..; python -I -m pytest tests -q
 ```
-
-If `cmake` is not on PATH, use the Qt-bundled copy: `$env:PATH = "C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\Ninja;" + $env:PATH`.
-Integration tests skip automatically when `engine/build/tellpaint-engine.exe` is absent.
+Operation contracts are generated, not hand-written: `contracts/operations.json` is the source; the generated `engine/src/operations_generated.hpp` and `worker/tellpaint_worker/operations_generated.py` must be regenerated and committed with it (drift fails `tests/test_contract_consistency.py`).
 Worker deps: `numpy pillow opencv-python-headless pytest` (already present). Optional `.[flux2]` extra: torch, diffusers, transformers, accelerate (NOT installed).
 
 CLI: `tellpaint-engine ops | capabilities --python PY --worker-dir DIR | run REQ.json --workspace DIR --python PY --worker-dir DIR`

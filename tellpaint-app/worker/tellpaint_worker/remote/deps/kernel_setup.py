@@ -133,12 +133,13 @@ def install(wh: Path, doc: dict, site: Path, runner=subprocess.run) -> list[str]
     return todo
 
 
-def check_imports(site: Path, packages: list[str]) -> dict:
+def check_imports(site: Path, packages: list[str], timeout: float | None = None) -> dict:
     """Import-level proof in a fresh interpreter with the target dir first on the path."""
     code = ("import importlib, json, sys\nout = {}\nfor m in sys.argv[1:]:\n    mod = importlib.import_module(m)\n"
             "    out[m] = getattr(mod, '__version__', '?')\nprint(json.dumps(out))\n")
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(site), os.environ.get("PYTHONPATH", "")])), "HF_HUB_OFFLINE": "1"}
-    p = subprocess.run([sys.executable, "-c", code, *packages], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+    p = subprocess.run([sys.executable, "-c", code, *packages], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL,
+                       timeout=timeout)
     if p.returncode != 0:
         tail = (p.stderr or "").strip().splitlines()[-1:] or ["unknown import error"]
         raise SetupError(f"required packages do not import after offline install: {tail[0]}",
