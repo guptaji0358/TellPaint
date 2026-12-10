@@ -1,6 +1,7 @@
 """Run one job: validate -> select backend -> load inputs -> run -> save artifacts."""
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
 
@@ -42,9 +43,30 @@ def run_job(reg: Registry, req: dict, progress, check_cancel, phase=None) -> dic
     out_dir = resolve_in_workspace(ws, params.get("out_dir", "outputs"))
     check_cancel()
     res = backend.run(op, OpContext(params, progress, check_cancel, str(ws), phase), inputs)
-    job_id = req.get("id") or uuid.uuid4().hex[:8]
+    job_id = _job_id(req.get("id"))
+    written: list[Path] = []
     artifacts = []
-    for i, arr in enumerate(res.images):
-        path = save_png(arr, out_dir / f"{op.replace('.', '_')}_{job_id}_{i}.png")
-        artifacts.append({"path": str(path), "width": int(arr.shape[1]), "height": int(arr.shape[0])})
+    try:
+        for i, arr in enumerate(res.images):
+            path = save_png(arr, out_dir / f"{op.replace('.', '_')}_{job_id}_{i}.png")
+            written.append(path)
+            artifacts.append({"path": str(path), "width": int(arr.shape[1]), "height": int(arr.shape[0])})
+    except BaseException:
+        # A failed job must not leave a partial set of outputs behind.
+        for p in written:
+            p.unlink(missing_ok=True)
+        raise
     return {"artifacts": artifacts, "meta": res.meta}
+
+
+_JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _job_id(raw) -> str:
+    """Job ids become part of output filenames, so only a safe charset is accepted."""
+    if raw is None or raw == "":
+        return uuid.uuid4().hex[:8]
+    s = str(raw)
+    if not _JOB_ID_RE.match(s):
+        raise ValidationError("job id must be 1-64 characters of letters, digits, '-' or '_'")
+    return s
