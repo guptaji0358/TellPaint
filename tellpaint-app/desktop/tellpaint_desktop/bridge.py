@@ -8,11 +8,15 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import time
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 PUMP_INTERVAL_MS = 100
+SHUTDOWN_TICK_MS = 40
+# Bounded grace for a graceful close. Total worst case = cancel + stop + kill confirmation (~7 s), never unbounded.
+CANCEL_GRACE_S, STOP_GRACE_S, KILL_WAIT_S = 3.0, 2.0, 2.0
 
 
 def _seed_from_text(text: str):
@@ -28,6 +32,8 @@ def _seed_from_text(text: str):
 
 class Bridge(QObject):
     snapshotJsonChanged = Signal()
+    shutdownDoneChanged = Signal()
+    quitRequested = Signal()  # the app may exit now (worker is gone) or the user chose to quit anyway
 
     def __init__(self, controller=None, startup_error: str = "", parent=None):
         super().__init__(parent)
@@ -39,6 +45,9 @@ class Bridge(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(PUMP_INTERVAL_MS)
         self._timer.timeout.connect(self.pumpEvents)
+        self._shutdown_timer = QTimer(self)
+        self._shutdown_timer.setInterval(SHUTDOWN_TICK_MS)
+        self._shutdown_timer.timeout.connect(self._shutdown_tick)
         self._snapshot_json = ""
         self._rebuild()  # a snapshot exists from construction on
 
@@ -75,9 +84,11 @@ class Bridge(QObject):
         snap = {"startupError": self._startup_error, "workerAlive": False, "backends": [],
                 "generateBackends": [], "resources": None, "resourcesReported": False,
                 "jobs": [], "notices": list(self._local_notices), "shutdown": self._shutdown_report,
-                "workspace": ""}
+                "workspace": "", "worker": None}
         if c is not None:
-            snap["workerAlive"] = bool(c.t.alive()) and self._shutdown_report is None
+            snap["workerAlive"] = bool(c.t.alive()) and c.shutdown_state() is None
+            snap["worker"] = c.worker_status()
+            snap["shutdown"] = c.shutdown_state() or self._shutdown_report
             snap["backends"] = [dataclasses.asdict(r) for r in c.backends]
             snap["generateBackends"] = [r.name for r in c.selectable_generate_backends()]
             snap["resources"] = c.resources
@@ -143,21 +154,72 @@ class Bridge(QObject):
         self._pump_and_rebuild()
 
     def _pump_and_rebuild(self) -> None:
-        if self._controller is not None and self._shutdown_report is None:
+        # During shutdown the controller pumps events itself from ``shutdown_step``.
+        if self._controller is not None and self._controller.shutdown_state() is None:
             self._controller.pump()
         self._rebuild()
 
     # ---- shutdown -----------------------------------------------------------------------------
+    @Property(bool, notify=shutdownDoneChanged)
+    def shutdownDone(self) -> bool:
+        if self._controller is None:
+            return True
+        sd = self._controller.shutdown_state()
+        return bool(sd and sd["done"])
+
     @Slot()
-    def shutdown(self) -> None:
-        """Cancel active jobs, stop the worker and stop polling. Safe to call more than once."""
-        if self._shutdown_report is not None:
+    def requestShutdown(self) -> None:
+        """Start a non-blocking close: cancel jobs, ask the worker to stop, force-kill only after the grace period.
+
+        Returns immediately; the UI stays responsive and shows progress through the snapshot's ``shutdown`` entry.
+        ``quitRequested`` fires when the worker is gone. Safe to call repeatedly."""
+        c = self._controller
+        if c is None:
+            self._finish()
+            return
+        if c.shutdown_state() is not None:
             return
         self._timer.stop()
-        if self._controller is not None:
-            self._shutdown_report = self._controller.close(grace=5.0)
-        else:
-            self._shutdown_report = {"cancel_sent": [], "worker_exited_cleanly": True}
+        c.begin_shutdown(CANCEL_GRACE_S, STOP_GRACE_S, KILL_WAIT_S)
+        self._rebuild()
+        self._shutdown_tick()
+        if not self.shutdownDone:
+            self._shutdown_timer.start()
+
+    @Slot()
+    def _shutdown_tick(self) -> None:
+        state = self._controller.shutdown_step()
+        self._rebuild()
+        if state["done"]:
+            self._shutdown_timer.stop()
+            self._shutdown_report = state
+            self._finish(ok=not state["error"])
+
+    def _finish(self, ok: bool = True) -> None:
+        self.shutdownDoneChanged.emit()
+        self._rebuild()
+        if ok:
+            self.quitRequested.emit()
+
+    @Slot()
+    def quitAnyway(self) -> None:
+        """Offered only after a failed shutdown (worker could not be terminated)."""
+        self.quitRequested.emit()
+
+    @Slot()
+    def shutdown(self) -> None:
+        """Blocking safeguard for ``aboutToQuit`` (session end, forced exit). Already-finished shutdowns are a no-op.
+        Uses short graces so a process that is quitting anyway is never held for long."""
+        c = self._controller
+        if c is None or (c.shutdown_state() or {}).get("done"):
+            return
+        self._timer.stop()
+        self._shutdown_timer.stop()
+        if c.shutdown_state() is None:
+            c.begin_shutdown(1.0, 1.0, KILL_WAIT_S)
+        while not c.shutdown_step()["done"]:
+            time.sleep(0.02)
+        self._shutdown_report = c.shutdown_state()
         self._rebuild()
 
 

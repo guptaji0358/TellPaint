@@ -22,6 +22,9 @@ class FakeTransport(Transport):
     def alive(self):
         return self._alive
 
+    def request_stop(self):
+        self._alive = False  # a well-behaved worker exits when asked
+
     def close(self, timeout):
         self._alive = False
         return True
@@ -225,3 +228,72 @@ def test_flux2_cannot_be_submitted_through_the_bridge():
     out = json.loads(b.submitGeneration("a cat", 512, 512, "", "flux2-klein-4b"))
     assert out["job_id"] is None and "cannot be selected" in out["errors"][0]
     assert not any(m.get("cmd") == "run" for m in t.sent)
+
+
+# ---- non-blocking shutdown and worker diagnostics in the snapshot ------------------------------------
+def test_request_shutdown_returns_immediately_and_quits_when_worker_gone():
+    import time
+    from PySide6.QtCore import QCoreApplication
+    __import__("PySide6.QtGui", fromlist=["x"]).QGuiApplication.instance() or __import__("PySide6.QtGui", fromlist=["x"]).QGuiApplication([])
+    b, t, c = make([CAPS])
+    quits = []
+    b.quitRequested.connect(lambda: quits.append(1))
+    b.pumpEvents()
+    t0 = time.monotonic()
+    b.requestShutdown()
+    assert time.monotonic() - t0 < 0.5
+    end = time.monotonic() + 10
+    while not quits and time.monotonic() < end:
+        QCoreApplication.processEvents()
+        time.sleep(0.01)
+    s = snap(b)
+    assert quits and s["shutdown"]["done"] and s["shutdown"]["worker_exited_cleanly"] is True
+    assert b.shutdownDone is True
+
+
+def test_stuck_worker_gets_force_terminated_after_grace_and_ui_sees_progress(monkeypatch):
+    import time
+    from PySide6.QtCore import QCoreApplication
+    __import__("PySide6.QtGui", fromlist=["x"]).QGuiApplication.instance() or __import__("PySide6.QtGui", fromlist=["x"]).QGuiApplication([])
+    from tellpaint_desktop import bridge as bm
+    monkeypatch.setattr(bm, "CANCEL_GRACE_S", 0.05)
+    monkeypatch.setattr(bm, "STOP_GRACE_S", 0.2)
+
+    class Stuck(FakeTransport):
+        forced = False
+        def request_stop(self): pass          # ignores the stop request
+        def force_stop(self): self.forced = True; self._alive = False
+
+    t = Stuck()
+    b = Bridge(AppController(t, "ws", event_timeout=0))
+    b.requestShutdown()
+    phases = set()
+    end = time.monotonic() + 10
+    while not b.shutdownDone and time.monotonic() < end:
+        QCoreApplication.processEvents()
+        phases.add(snap(b)["shutdown"]["phase"])
+        time.sleep(0.01)
+    s = snap(b)["shutdown"]
+    assert t.forced and s["forced"] and s["worker_exited_cleanly"] is False and s["error"] == ""
+    assert {"stopping", "terminating"} <= phases | {s["phase"]}
+
+
+def test_worker_failure_is_exposed_in_snapshot_with_exit_code_and_stderr():
+    class Dead(FakeTransport):
+        def exit_code(self): return 3
+        def diagnostics(self): return {"exit_code": 3, "stderr_tail": ["Traceback", "ImportError: boom"], "ready_seen": False}
+
+    t = Dead(alive=False)
+    b = Bridge(AppController(t, "ws", event_timeout=0))
+    b.pumpEvents()
+    w = snap(b)["worker"]
+    assert w["state"] == "failed_to_start" and w["exit_code"] == 3
+    assert "ImportError: boom" in w["message"] and "Exit code 3" in w["message"]
+    assert w["stderr_tail"][-1] == "ImportError: boom"
+
+
+def test_snapshot_carries_backend_eligibility_status():
+    b, t, c = make([CAPS])
+    b.pumpEvents()
+    st = {r["name"]: r["status"] for r in snap(b)["backends"]}
+    assert st["procedural-test"] == "ready" and st["flux2-klein-4b"] != "ready"

@@ -121,6 +121,48 @@ ApplicationWindow {
                 }
             }
 
+            // Worker failure: failed to start, exited unexpectedly or unresponsive. Shows exit code and recent stderr.
+            Rectangle {
+                id: workerBanner
+                readonly property var w: win.snap.worker || null
+                readonly property bool bad: w !== null && ["failed_to_start", "exited", "unresponsive"].indexOf(w.state) >= 0
+                visible: bad
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? bannerCol.implicitHeight + 16 : 0
+                color: "#fbe3e3"
+                ColumnLayout {
+                    id: bannerCol
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: "#7a1d1d"
+                        font.bold: true
+                        text: workerBanner.bad ? workerBanner.w.message : ""
+                    }
+                    Button {
+                        id: detailsBtn
+                        text: checked ? "Hide details" : "Show details"
+                        checkable: true
+                        visible: workerBanner.bad && (workerBanner.w.stderr_tail || []).length > 0
+                    }
+                    TextArea {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 120
+                        visible: detailsBtn.checked
+                        readOnly: true
+                        selectByMouse: true
+                        font.family: "Consolas"
+                        font.pixelSize: 12
+                        wrapMode: TextArea.Wrap
+                        text: workerBanner.bad ? (workerBanner.w.stderr_tail || []).join("
+") : ""
+                    }
+                }
+            }
+
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -141,5 +183,49 @@ ApplicationWindow {
         }
     }
 
-    onClosing: bridge.shutdown()
+    // Closing never blocks the UI: the first close request starts a bounded, non-blocking shutdown and is ignored;
+    // the app exits when the bridge reports the worker is gone (bridge.quitRequested).
+    onClosing: function(close) {
+        if (bridge.shutdownDone) return
+        close.accepted = false
+        bridge.requestShutdown()
+    }
+
+    // ---- shutdown overlay -----------------------------------------------------------------------
+    Rectangle {
+        id: shutdownOverlay
+        readonly property var sd: win.snap.shutdown || null
+        visible: sd !== null
+        anchors.fill: parent
+        z: 100
+        color: "#cc1f2430"
+        MouseArea { anchors.fill: parent; hoverEnabled: true }  // swallow input while closing
+        ColumnLayout {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 64, 520)
+            spacing: 10
+            BusyIndicator { Layout.alignment: Qt.AlignHCenter; running: shutdownOverlay.sd !== null && !shutdownOverlay.sd.done }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: "white"
+                font.pixelSize: 16
+                text: {
+                    const d = shutdownOverlay.sd
+                    if (!d) return ""
+                    if (d.error) return "Shutdown problem: " + d.error
+                    if (d.done) return d.forced ? "Worker was force-terminated. Closing." : "Worker stopped. Closing."
+                    return ({ cancelling: "Cancelling active jobs…", stopping: "Stopping the worker…",
+                              terminating: "Worker did not stop in time; terminating it…" })[d.phase] || "Shutting down…"
+                }
+            }
+            Button {
+                Layout.alignment: Qt.AlignHCenter
+                visible: shutdownOverlay.sd !== null && shutdownOverlay.sd.done && shutdownOverlay.sd.error !== ""
+                text: "Quit anyway"
+                onClicked: bridge.quitAnyway()
+            }
+        }
+    }
 }
