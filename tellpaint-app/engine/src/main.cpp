@@ -25,6 +25,9 @@ static int fail(int code, const std::string& kind, const std::string& msg) {
   return code;
 }
 
+// Job id as the worker reports it: strings unchanged, other JSON values as their JSON text (7 -> "7").
+static std::string job_id_text(const Json& id) { return id.is_string() ? id.str() : id.dump(); }
+
 // Polls --cancel-file; when it appears, forwards a cancel for the job to the worker.
 // Joined on destruction (declared after the WorkerProcess so it stops before the pipe closes).
 struct CancelWatcher {
@@ -83,8 +86,11 @@ int main(int argc, char** argv) {
     msg["cmd"] = "run";
     if (!msg.count("id")) msg["id"] = "job1";
     msg["workspace"] = arg(argc, argv, "--workspace", ".");  // Engine owns the workspace root, not the client
+    // The cancel file belongs to this invocation: a file left at the same path by an earlier run must not cancel it.
+    std::string cancel_path = arg(argc, argv, "--cancel-file", "");
+    if (!cancel_path.empty()) { std::error_code ec; std::filesystem::remove(cancel_path, ec); }
     WorkerProcess w(python, wdir);
-    CancelWatcher cancel(w, arg(argc, argv, "--cancel-file", ""), msg["id"].str());
+    CancelWatcher cancel(w, cancel_path, job_id_text(msg["id"]));
     w.send_line(Json(msg).dump());
     while (auto l = w.read_line()) {
       Json ev;

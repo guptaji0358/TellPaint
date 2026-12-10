@@ -15,6 +15,7 @@
 - [RESEARCH_STATUS.md](./00-project-overview/RESEARCH_STATUS.md) — Research methodology, status vocabulary, and category-level progress tracker
 
 ### `01-research-and-analysis/`
+- [chatgpt-image-research-2026-12-09.md](./01-research-and-analysis/chatgpt-image-research-2026-12-09.md) — Dated refresh (2026-12-09): official OpenAI model/API evidence, source register, conflicts (partial; pricing and Help Center not fully read)
 - [chatgpt-image-evolution.md](./01-research-and-analysis/chatgpt-image-evolution.md) — Evolution of ChatGPT image generation from `dall-e` to `gpt-image-2.6`
 - [chatgpt-observable-capabilities.md](./01-research-and-analysis/chatgpt-observable-capabilities.md) — Observable ChatGPT image generation and editing capabilities
 - [chatgpt-backend-hypotheses.md](./01-research-and-analysis/chatgpt-backend-hypotheses.md) — Verified facts vs. architectural hypotheses for ChatGPT's backend
