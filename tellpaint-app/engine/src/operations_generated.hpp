@@ -17,6 +17,7 @@ struct OpSpec {
 inline const std::vector<OpSpec>& operation_specs() {
   static const std::vector<OpSpec> ops = {
       {"image.generate", Tier::Compute, {"prompt"}},
+      {"image.edit", Tier::Compute, {"prompt", "image"}},
       {"image.inpaint", Tier::Compute, {"image", "mask"}},
       {"image.outpaint", Tier::Compute, {"image"}},
       {"image.upscale", Tier::Compute, {"image"}},

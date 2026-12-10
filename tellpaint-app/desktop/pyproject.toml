@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tellpaint-desktop"
+version = "0.1.0"
+description = "TellPaint desktop GUI: PySide6 + QML front end over the framework-neutral AppController"
+requires-python = ">=3.11"
+# tellpaint-worker is the sibling package in this repo (tellpaint-app/worker). Install both from a checkout with
+#   pip install -e tellpaint-app/worker -e tellpaint-app/desktop
+# The GUI process imports only tellpaint_worker.app_controller (numpy); torch/diffusers/cv2/PIL stay in the worker
+# subprocess and its optional extras (tellpaint-worker[flux2]). The worker's core deps (pillow, opencv-headless) come
+# with the worker because the GUI launches it with this same interpreter.
+dependencies = ["PySide6>=6.6", "tellpaint-worker"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.gui-scripts]
+tellpaint = "tellpaint_desktop.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["tellpaint_desktop*"]
+
+[tool.setuptools.package-data]
+tellpaint_desktop = ["qml/*.qml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
