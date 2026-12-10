@@ -16,9 +16,10 @@ from .operations_generated import OP_SCHEMAS  # noqa: F401  (re-exported for job
 
 
 class Registry:
-    def __init__(self, backends: list[Backend] | None = None):
-        self.backends = backends or [Flux2KleinBackend(), ClassicalBackend(), SdxsOnnxBackend(), ProceduralTestBackend(),
-                                      RemoteGpuBackend()]
+    def __init__(self, backends: list[Backend] | None = None, on_event=None):
+        # One instance per backend for the life of the worker: the model is loaded once and shared.
+        self.backends = backends or [Flux2KleinBackend(on_event=on_event), ClassicalBackend(), SdxsOnnxBackend(),
+                                      ProceduralTestBackend(), RemoteGpuBackend()]
 
     def describe(self) -> list[dict]:
         out = []
