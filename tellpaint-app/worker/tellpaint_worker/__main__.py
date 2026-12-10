@@ -34,6 +34,16 @@ def main() -> int:
     reg = Registry()
     q: "queue.Queue[dict | None]" = queue.Queue()
     cancelled: set[str] = set()
+    # Job IDs accepted and not yet finished (pending or running). Guarded by state_lock.
+    # The reader thread claims an ID here before queueing it; the main loop releases it
+    # before the terminal event is emitted, so a client may reuse the ID as soon as it sees the result.
+    active: set[str] = set()
+    state_lock = threading.Lock()
+
+    def finish_job(jid: str) -> None:
+        with state_lock:
+            active.discard(jid)
+            cancelled.discard(jid)
 
     def reader():
         for line in sys.stdin:
@@ -45,8 +55,27 @@ def main() -> int:
             except json.JSONDecodeError as e:
                 emit({"event": "error", "id": None, "error": {"code": "validation", "message": f"bad json: {e}", "hint": ""}})
                 continue
-            if msg.get("cmd") == "cancel":
-                cancelled.add(str(msg.get("id")))
+            cmd = msg.get("cmd")
+            if cmd == "cancel":
+                # Only a live job can be cancelled; a stale cancel must not poison a later reuse of the ID.
+                with state_lock:
+                    if str(msg.get("id")) in active:
+                        cancelled.add(str(msg.get("id")))
+            elif cmd == "run" and msg.get("id") is not None:
+                jid = str(msg["id"])
+                with state_lock:
+                    duplicate = jid in active
+                    if not duplicate:
+                        active.add(jid)
+                        cancelled.discard(jid)
+                if duplicate:
+                    # Reject only the new request; the original job is neither cancelled nor overwritten.
+                    emit({"event": "error", "id": jid, "error": {
+                        "code": "duplicate_job",
+                        "message": f"job id {jid} is already pending or running",
+                        "hint": "wait for the original job to finish, or use a different id"}})
+                else:
+                    q.put(msg)
             else:
                 q.put(msg)
         q.put(None)
@@ -71,17 +100,21 @@ def main() -> int:
                 if jid in cancelled:
                     raise Cancelled("job cancelled")
 
+            tracked = msg.get("id") is not None
             try:
                 check()
                 emit({"event": "phase", "id": jid, "phase": "initializing"})
                 result = run_job(reg, msg, lambda s, t, jid=jid: emit({"event": "progress", "id": jid, "step": s, "total": t}), check,
                                  phase=lambda ph, jid=jid: emit({"event": "phase", "id": jid, "phase": ph}))
-                emit({"event": "result", "id": jid, **result})
+                final = {"event": "result", "id": jid, **result}
             except TellPaintError as e:
-                emit({"event": "error", "id": jid, "error": e.to_dict()})
+                final = {"event": "error", "id": jid, "error": e.to_dict()}
             except Exception as e:  # never crash the worker on one bad job
                 print(redact(f"worker internal error: {e!r}"), file=sys.stderr)
-                emit({"event": "error", "id": jid, "error": {"code": "internal", "message": redact(str(e)), "hint": ""}})
+                final = {"event": "error", "id": jid, "error": {"code": "internal", "message": redact(str(e)), "hint": ""}}
+            if tracked:
+                finish_job(jid)  # release the ID before its terminal event is visible to the client
+            emit(final)
         else:
             emit({"event": "error", "id": msg.get("id"), "error": {"code": "validation", "message": f"unknown cmd {cmd}", "hint": ""}})
 
