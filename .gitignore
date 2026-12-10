@@ -7,3 +7,6 @@ build/
 *.db
 *.db-*
 .claude/lias/database/
+
+# local helper with a personal Kaggle account name (not for the repo)
+tellpaint-app/check-validation.bat

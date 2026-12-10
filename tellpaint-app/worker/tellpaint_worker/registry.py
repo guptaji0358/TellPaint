@@ -8,17 +8,11 @@ from .backends.procedural import ProceduralTestBackend
 from .backends.remote_gpu import RemoteGpuBackend
 from .backends.sdxs_onnx import SdxsOnnxBackend
 from .errors import BackendUnavailable, ValidationError
+# ADR-001: the operation contract is generated from contracts/operations.json (do not hand-edit OP_SCHEMAS).
+from .operations_generated import OP_SCHEMAS  # noqa: F401  (re-exported for jobs.py and tests)
 
 # Preference order per operation: real AI first, then classical, then test-only.
 # "test" backends need allow_test=True; "dev" (licence-uncleared) backends need allow_dev=True.
-OP_SCHEMAS = {
-    "image.generate": {"required": ["prompt"], "needs_image": False, "needs_mask": False},
-    "image.inpaint": {"required": [], "needs_image": True, "needs_mask": True},
-    "image.outpaint": {"required": [], "needs_image": True, "needs_mask": False},
-    "image.upscale": {"required": [], "needs_image": True, "needs_mask": False},
-    "image.denoise": {"required": [], "needs_image": True, "needs_mask": False},
-    "image.adjust": {"required": [], "needs_image": True, "needs_mask": False},
-}
 
 
 class Registry:
@@ -32,7 +26,9 @@ class Registry:
             ok, why = b.available()
             out.append({"name": b.name, "kind": b.kind, "license": b.license,
                         "operations": list(b.operations), "available": ok, "reason": why,
-                        "validated": bool(getattr(b, "validated", True))})
+                        "validated": bool(getattr(b, "validated", True)),
+                        "checks": b.checks() if hasattr(b, "checks") else None,
+                        "loaded": b.is_loaded() if hasattr(b, "is_loaded") else None})
         return out
 
     def select(self, op: str, backend: str | None = None, allow_test: bool = False, allow_dev: bool = False,

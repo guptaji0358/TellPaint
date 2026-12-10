@@ -178,22 +178,23 @@ def test_stdio_protocol_end_to_end(tmp_path):
 def test_stdio_cancel_command_stops_running_job(tmp_path):
     p = subprocess.Popen([sys.executable, "-m", "tellpaint_worker"], cwd=WORKER_DIR, text=True,
                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    req = {"cmd": "run", "id": "k", "op": "image.generate", "workspace": str(tmp_path),
-           "params": {"prompt": "x", "allow_test": True, "width": 2048, "height": 2048, "num_images": 8}}
+    req = {"cmd": "run", "id": "x", "op": "image.generate", "workspace": str(tmp_path),
+           "params": {"prompt": "cancel me", "allow_test": True, "width": 2048, "height": 2048, "num_images": 8}}
     p.stdin.write(json.dumps(req) + "\n")
     p.stdin.flush()
     events = []
-    while True:
-        e = json.loads(p.stdout.readline())
-        events.append(e)
-        if e["event"] == "progress":
+    for line in p.stdout:  # wait for the first progress event: the job is now running
+        ev = json.loads(line)
+        events.append(ev)
+        if ev.get("event") == "progress" and ev.get("id") == "x":
             break
-    p.stdin.write(json.dumps({"cmd": "cancel", "id": "k"}) + "\n")
+    p.stdin.write(json.dumps({"cmd": "cancel", "id": "x"}) + "\n")
     p.stdin.write(json.dumps({"cmd": "shutdown"}) + "\n")
     p.stdin.flush()
-    out, _ = p.communicate(timeout=60)
-    events += [json.loads(l) for l in out.splitlines()]
-    assert events[-1]["event"] == "error" and events[-1]["id"] == "k"
-    assert events[-1]["error"]["code"] == "cancelled"
-    assert not any(e["event"] == "result" for e in events)
-    assert p.returncode == 0
+    rest, err = p.communicate(timeout=60)
+    events += [json.loads(l) for l in rest.splitlines()]
+    assert p.returncode == 0, err
+    assert not any(e["event"] == "result" and e["id"] == "x" for e in events)
+    errs = [e for e in events if e["event"] == "error" and e["id"] == "x"]
+    assert errs and errs[0]["error"]["code"] == "cancelled"
+    assert sum(1 for e in events if e["event"] == "progress" and e["id"] == "x") < 8

@@ -1,170 +1,155 @@
-"""LIAS command line. Usage: python .claude/lias/cli.py <command> ... (all output is compact JSON)."""
+"""LIAS CLI (minimal): `automation run git-commit-push`.
+
+Commits ONLY the named paths and optionally pushes the current branch to origin.
+Standard library only. Git is invoked with argument arrays (no shell).
+
+Usage:
+  python .claude/lias/cli.py automation run git-commit-push --allow-risk 2 --args '{"paths":"a,b","message":"..."}'
+
+Input:  paths (comma-separated, root-relative, required), message (required), push (bool, default true).
+Output: one JSON object on stdout. Success means status == "success" and result.ok is true.
+"""
+from __future__ import annotations
+
 import argparse
 import json
+import os
+import subprocess
 import sys
-from pathlib import Path
+import time
+from pathlib import PurePosixPath
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from lias.core import db, diagnostics, runner  # noqa: E402
-from lias.core.knowledge import Knowledge, SecretRejected  # noqa: E402
-from lias.core.registry import Registry  # noqa: E402
-
-MAX_RESULTS, MAX_CHARS = 5, 1500
+AUTOMATION_ID = "git-commit-push"
+REQUIRED_RISK = 2
+ATTRIBUTION = "Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>"
+GIT_TIMEOUT = 60
 
 
-def out(obj):
-    print(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+class CliError(Exception):
+    def __init__(self, code: str, message: str, hint: str = ""):
+        super().__init__(message)
+        self.code, self.message, self.hint = code, message, hint
 
 
-def build_parser():
-    p = argparse.ArgumentParser(prog="lias")
-    p.add_argument("--rebind", action="store_true", help="adopt a database from a moved/copied project")
-    sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("doctor")
-    sub.add_parser("status")
-    k = sub.add_parser("knowledge").add_subparsers(dest="kcmd", required=True)
-    s = k.add_parser("search")
-    s.add_argument("query")
-    s.add_argument("--limit", type=int, default=MAX_RESULTS)
-    s.add_argument("--max-chars", type=int, default=MAX_CHARS)
-    s.add_argument("--category")
-    a = k.add_parser("add")
-    a.add_argument("category")
-    a.add_argument("title")
-    a.add_argument("content")
-    a.add_argument("--source", required=True)
-    a.add_argument("--status", default="unverified", choices=["verified", "documented", "unverified"])
-    a.add_argument("--expires-days", type=int)
-    a.add_argument("--supersede", action="store_true")
-    g = k.add_parser("get")
-    g.add_argument("id")
-    ls = k.add_parser("list")
-    ls.add_argument("--status")
-    ls.add_argument("--limit", type=int, default=50)
-    iv = k.add_parser("invalidate")
-    iv.add_argument("id")
-    iv.add_argument("--reason", required=True)
-    dl = k.add_parser("delete")
-    dl.add_argument("id")
-    k.add_parser("index")
-    k.add_parser("expire")
-    sub.add_parser("benchmark")
-    bk = sub.add_parser("backup").add_subparsers(dest="bcmd", required=True)
-    bk.add_parser("create")
-    bk.add_parser("list")
-    br = bk.add_parser("restore")
-    br.add_argument("name")
-    le = sub.add_parser("learning").add_subparsers(dest="lcmd", required=True)
-    cd = le.add_parser("candidates")
-    cd.add_argument("--threshold", type=int, default=3)
-    ds = le.add_parser("dismiss")
-    ds.add_argument("command")
-    au = sub.add_parser("automation").add_subparsers(dest="acmd", required=True)
-    au.add_parser("list")
-    r = au.add_parser("run")
-    r.add_argument("id")
-    r.add_argument("--args", default="{}", help="JSON object")
-    r.add_argument("--no-cache", action="store_true")
-    r.add_argument("--allow-risk", type=int, default=1, choices=[0, 1, 2])
-    rl = au.add_parser("release")
-    rl.add_argument("id")
-    for name in ("propose", "promote", "retire"):
-        au.add_parser(name).add_argument("id")
-    return p
-
-
-def main(argv=None, paths=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if argv[:1] == ["agent"]:  # autonomous engineering worker has its own parser (docs/agent.md)
-        from lias.agent import cli as agent_cli
-        return agent_cli.main(argv[1:], paths)
-    ns = build_parser().parse_args(argv)
-    paths = paths or db.default_paths()
-    if ns.cmd == "backup" and ns.bcmd == "restore":  # must run with no open connection
-        from lias.core import maintenance
-        r = maintenance.backup_restore(paths, ns.name)
-        out(r)
-        return 0 if r["restored"] else 1
+def git(root: str, *args: str) -> str:
     try:
-        conn = db.connect(paths, rebind=ns.rebind)
-    except db.ProjectMismatch as e:
-        out({"status": "error", "error": {"code": "PROJECT_MISMATCH", "message": str(e)}})
-        return 2
-    kn, reg = Knowledge(conn, paths.project_id), Registry(paths, conn)
-    if ns.cmd == "doctor":
-        r = diagnostics.doctor(paths, conn)
-        out(r)
-        return 0 if r["ok"] else 1
-    if ns.cmd == "status":
-        out(diagnostics.status(paths, conn))
-    elif ns.cmd == "backup":
-        from lias.core import maintenance
-        out({"created": maintenance.backup_create(paths, conn)} if ns.bcmd == "create"
-            else maintenance.backup_list(paths))
-    elif ns.cmd == "benchmark":
-        from lias.core import maintenance
+        p = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True,
+                           timeout=GIT_TIMEOUT, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise CliError("git_failed", f"git {args[0]} could not run: {type(e).__name__}")
+    if p.returncode != 0:
+        raise CliError("git_failed", f"git {args[0]} failed",
+                       (p.stderr or p.stdout).strip()[:400])
+    return p.stdout
 
-        def run_auto(aid, cache):
-            return runner.run(paths, conn, reg, aid, {}, use_cache=cache)
-        out(maintenance.benchmark(paths, conn, kn, reg, run_auto))
-    elif ns.cmd == "knowledge":
-        c = ns.kcmd
-        if c == "search":
-            kn.expire_due()
-            out(kn.search(ns.query, ns.limit, ns.max_chars, ns.category))
-        elif c == "add":
-            try:
-                out(kn.add(ns.category, ns.title, ns.content, ns.source, ns.status, ns.expires_days,
-                           supersede=ns.supersede))
-            except SecretRejected as e:
-                out({"result": "rejected", "detail": str(e)})
-                return 3
-            except ValueError as e:
-                out({"result": "error", "detail": str(e)})
-                return 2
-        elif c == "get":
-            out(kn.get(ns.id))
-        elif c == "list":
-            out(kn.list(ns.status, ns.limit))
-        elif c == "invalidate":
-            out({"invalidated": kn.invalidate(ns.id, ns.reason)})
-        elif c == "delete":
-            out({"deleted": kn.delete(ns.id)})
-        elif c == "index":
-            out(kn.index_markdown(paths.memory))
-        elif c == "expire":
-            out({"expired": kn.expire_due()})
-    elif ns.cmd == "learning":
-        from lias.learning import observer
-        if ns.lcmd == "candidates":
-            out(observer.candidates(conn, ns.threshold))
-        else:
-            out({"dismissed": observer.dismiss(conn, ns.command)})
-    elif ns.cmd == "automation":
-        if ns.acmd == "list":
-            items, bad = reg.summary()
-            out({"automations": items, "bad_manifests": bad})
-        elif ns.acmd in ("propose", "promote", "retire"):
-            from lias.core import generation
-            r = getattr(generation, ns.acmd)(paths, conn, ns.id)
-            out(r)
-            return 0 if r.get("passed", r.get("promoted", r.get("retired"))) else 1
-        elif ns.acmd == "release":
-            reg.release(ns.id)
-            out({"released": ns.id})
-        else:
-            try:
-                args = json.loads(ns.args)
-                assert isinstance(args, dict)
-            except (json.JSONDecodeError, AssertionError):
-                out({"status": "error", "error": {"code": "BAD_ARGS", "message": "--args must be a JSON object"}})
-                return 2
-            env = runner.run(paths, conn, reg, ns.id, args, allow_risk=ns.allow_risk, use_cache=not ns.no_cache)
-            out(env)
-            return 0 if env["status"] == "success" else 1
-    return 0
+
+def repo_root() -> str:
+    try:
+        p = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                           timeout=GIT_TIMEOUT, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        raise CliError("not_a_repo", "git is not available")
+    if p.returncode != 0:
+        raise CliError("not_a_repo", "Not inside a git repository.")
+    return p.stdout.strip()
+
+
+def parse_paths(raw) -> list[str]:
+    if not isinstance(raw, str) or not raw.strip():
+        raise CliError("validation", "paths is required and must not be empty.",
+                       "Name the files or folders to commit.")
+    out = []
+    for part in raw.split(","):
+        p = part.strip().replace("\\", "/")
+        if not p:
+            continue
+        if p in (".", "./", "*") or p.lower() in ("-a", "-a."):
+            raise CliError("validation", f"path '{p}' is not allowed.", "Name explicit paths.")
+        pp = PurePosixPath(p)
+        if pp.is_absolute() or ".." in pp.parts or p.startswith("-"):
+            raise CliError("validation", f"path '{p}' must be relative and inside the repository.")
+        out.append(str(pp))
+    if not out:
+        raise CliError("validation", "paths contained no usable entries.")
+    return out
+
+
+def under(path: str, named: list[str]) -> bool:
+    for n in named:
+        if path == n or path.startswith(n.rstrip("/") + "/"):
+            return True
+    return False
+
+
+def run_commit_push(args: dict, root: str) -> dict:
+    named = parse_paths(args.get("paths"))
+    message = args.get("message")
+    if not isinstance(message, str) or not message.strip():
+        raise CliError("validation", "message is required.")
+    push = args.get("push", True)
+    if not isinstance(push, bool):
+        raise CliError("validation", "push must be true or false.")
+
+    # Refuse if anything outside the named paths is already staged: this commit would sweep it in.
+    staged = [l for l in git(root, "diff", "--cached", "--name-only").splitlines() if l.strip()]
+    foreign = [f for f in staged if not under(f, named)]
+    if foreign:
+        raise CliError("foreign_staged", "Files outside the named paths are already staged.",
+                       "Unstage them (git restore --staged) and retry: " + ", ".join(foreign[:10]))
+
+    git(root, "add", "--", *named)
+    staged_now = [l for l in git(root, "diff", "--cached", "--name-only").splitlines() if l.strip()]
+    if not staged_now:
+        raise CliError("nothing_to_commit", "The named paths have no changes to commit.")
+
+    full_message = message.rstrip() + "\n\n" + ATTRIBUTION
+    git(root, "commit", "-m", full_message)
+    commit = git(root, "rev-parse", "HEAD").strip()
+    branch = git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
+
+    pushed = False
+    if push:
+        git(root, "push", "origin", f"HEAD:refs/heads/{branch}")
+        pushed = True
+    return {"ok": True, "commit": commit, "pushed": pushed, "branch": branch, "files": staged_now}
+
+
+def main(argv: list[str]) -> int:
+    t0 = time.monotonic()
+    ap = argparse.ArgumentParser(prog="lias")
+    sub = ap.add_subparsers(dest="group", required=True)
+    auto = sub.add_parser("automation")
+    asub = auto.add_subparsers(dest="action", required=True)
+    run = asub.add_parser("run")
+    run.add_argument("name")
+    run.add_argument("--allow-risk", type=int, default=0)
+    run.add_argument("--args", default="{}")
+    ns = ap.parse_args(argv)
+
+    def out(status, result, error):
+        print(json.dumps({"automation_id": AUTOMATION_ID, "status": status,
+                          "duration_ms": int((time.monotonic() - t0) * 1000),
+                          "result": result, "error": error}))
+        return 0 if status == "success" else 1
+
+    try:
+        if ns.name != AUTOMATION_ID:
+            raise CliError("unknown_automation", f"Unknown automation '{ns.name}'.")
+        if ns.allow_risk < REQUIRED_RISK:
+            raise CliError("risk_not_allowed", f"This automation needs --allow-risk {REQUIRED_RISK}.")
+        try:
+            args = json.loads(ns.args)
+        except json.JSONDecodeError as e:
+            raise CliError("validation", f"--args is not valid JSON: {e.msg}")
+        if not isinstance(args, dict):
+            raise CliError("validation", "--args must be a JSON object.")
+        root = repo_root()
+        result = run_commit_push(args, root)
+        return out("success", result, None)
+    except CliError as e:
+        return out("error", {"ok": False, "commit": None, "pushed": False, "branch": None},
+                   {"code": e.code, "message": e.message, "hint": e.hint})
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
