@@ -6,5 +6,7 @@ build/
 *.exe
 *.db
 *.db-*
-# Personal local helper with machine-specific Kaggle paths
+.claude/lias/database/
+
+# local helper with a personal Kaggle account name (not for the repo)
 tellpaint-app/check-validation.bat
