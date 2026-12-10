@@ -82,3 +82,19 @@ Not changed on purpose: ADR-007 text and `validated=False`. The ADR remains true
 6. **Pass criteria:** exit 0; no OOM; `progress_events == progress_events_expected`; peak VRAM and cold/warm times recorded; the PNG matches the prompt (red bicycle, brick wall) on visual review; no NaN or black image; diffusers log shows no unexpected warnings.
 7. **Extra checks:** seed reproducibility (two runs, same seed, same bytes or near-identical); `guidance=3.0` shows the diffusers warning and an identical result to 1.0; cancel mid-run returns cleanly; `num_images=2` fits.
 8. **Review, then flip:** only after a human reviews the JSON and PNG, set `validated=True` and update ADR-007/ADR-006 and README/BUILD.md. Until then keep `allow_unvalidated=true` as the only way in.
+
+## 8. Backend implementation status (mocked-tested, not inference-validated)
+
+Still `validated=False`. No inference has run. Everything below is covered by mocked tests only.
+
+- **Config:** model constants in `worker/tellpaint_worker/backends/flux2_klein_config.py`. Host gates are configurable and are not measured requirements:
+  - `TELLPAINT_FLUX2_MIN_VRAM_GIB` (default 12, mirrors the remote preflight threshold)
+  - `TELLPAINT_FLUX2_MIN_RAM_GIB` (default 24)
+  - Malformed values are reported as unavailable with the variable name. They are never silently ignored.
+- **Probes:** `worker/tellpaint_worker/resources.py` reads system RAM (Windows and Linux, stdlib only) and CUDA device name, VRAM and compute capability. Read-only. Unknown values are reported as `null`, not guessed.
+- **Gates:** VRAM and RAM are enforced only on measured values. Unmeasurable values are logged as warnings and do not block. Both gates run before any weight is loaded.
+- **Diagnostics:** `Flux2KleinBackend.diagnostics()` returns a per-check report (packages, weights, CUDA, VRAM, RAM, thresholds, resources). It loads no pipeline and downloads nothing.
+- **Results:** `meta` adds `device` and `vram_total_gib`. Load time, dtype and OOM events are logged under the `tellpaint.worker.flux2_klein` logger.
+- **Tests:** `worker/tests/test_flux2_resources.py` (new) and `worker/tests/test_flux2_adapter.py` (existing, fixture pins gates to 0). Full worker suite: 293 passed.
+
+Still unverified: actual VRAM and RAM peaks, the threshold values themselves, and output quality. The Section 4 host figures remain estimates.

@@ -7,6 +7,7 @@ from __future__ import annotations
 # Worker-side schema per operation: params the worker checks, and whether it loads an image/mask.
 OP_SCHEMAS = {
     "image.generate": {"required": ["prompt"], "needs_image": False, "needs_mask": False},
+    "image.edit": {"required": ["prompt", "image"], "needs_image": True, "needs_mask": False},
     "image.inpaint": {"required": [], "needs_image": True, "needs_mask": True},
     "image.outpaint": {"required": [], "needs_image": True, "needs_mask": False},
     "image.upscale": {"required": [], "needs_image": True, "needs_mask": False},

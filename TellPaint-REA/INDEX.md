@@ -1,6 +1,6 @@
 # TellPaint REA — Master Index
 
-**Last Updated:** 2026-12-09 (image-research verification pass 2 and implementation matrix refresh)
+**Last Updated:** 2026-11-30  
 **Repository Structure:** Categorized documentation architecture (48 files across 12 topic directories + root navigation).
 
 ## Root Navigation
@@ -15,7 +15,7 @@
 - [RESEARCH_STATUS.md](./00-project-overview/RESEARCH_STATUS.md) — Research methodology, status vocabulary, and category-level progress tracker
 
 ### `01-research-and-analysis/`
-- [chatgpt-image-research-2026-12-09.md](./01-research-and-analysis/chatgpt-image-research-2026-12-09.md) — Dated refresh (2026-12-09): official OpenAI model/API evidence, source register, conflicts, two verification addenda (partial: per-image cost table, Images 2.6 default model, Image API mask field and Help Center date unresolved)
+- [chatgpt-image-research-2026-12-09.md](./01-research-and-analysis/chatgpt-image-research-2026-12-09.md) — Dated refresh (2026-12-09): official OpenAI model/API evidence, source register, conflicts (partial; pricing and Help Center not fully read)
 - [chatgpt-image-evolution.md](./01-research-and-analysis/chatgpt-image-evolution.md) — Evolution of ChatGPT image generation from `dall-e` to `gpt-image-2.6`
 - [chatgpt-observable-capabilities.md](./01-research-and-analysis/chatgpt-observable-capabilities.md) — Observable ChatGPT image generation and editing capabilities
 - [chatgpt-backend-hypotheses.md](./01-research-and-analysis/chatgpt-backend-hypotheses.md) — Verified facts vs. architectural hypotheses for ChatGPT's backend
@@ -53,7 +53,6 @@
 - [MODEL_ORCHESTRATION_STRATEGY.md](./05-model-orchestration/MODEL_ORCHESTRATION_STRATEGY.md) — VLM planner, PostgreSQL Edit DAG, and multi-factor routing matrix
 
 ### `06-capabilities-and-features/`
-- [TELLPAINT_IMPLEMENTATION_MATRIX_2026-12-09.md](./06-capabilities-and-features/TELLPAINT_IMPLEMENTATION_MATRIX_2026-12-09.md) — Code-backed capability matrix for `tellpaint-app` (17 integration tests, 275 worker tests, CTest 1/1 as of 2026-12-09; FLUX.2 and GPU work not validated)
 - [CAPABILITY_COVERAGE_MATRIX.md](./06-capabilities-and-features/CAPABILITY_COVERAGE_MATRIX.md) — Single-model vs. pipeline capability parity matrix against ChatGPT
 - [generation-capabilities-matrix.md](./06-capabilities-and-features/generation-capabilities-matrix.md) — Image generation capabilities and engineering mapping
 - [editing-operations-and-models.md](./06-capabilities-and-features/editing-operations-and-models.md) — Catalog of 26 image editing operations and underlying models

@@ -1,8 +1,9 @@
 """JSON-lines worker. stdin: one JSON request per line; stdout: one JSON event per line.
 
 Requests : {"cmd":"run","id":..,"op":..,"workspace":..,"params":{..}} | {"cmd":"cancel","id":..}
-           {"cmd":"capabilities"} | {"cmd":"shutdown"}
-Events   : {"event":"ready"} {"event":"progress","id","step","total"}
+           {"cmd":"capabilities"} | {"cmd":"diagnostics"} | {"cmd":"shutdown"}
+Events   : {"event":"ready"} {"event":"phase","id","phase"} {"event":"progress","id","step","total"}
+           {"event":"diagnostics","resources":{..}}
            {"event":"result","id","artifacts":[..],"meta":{..}} {"event":"error","id","error":{..}}
            {"event":"capabilities","backends":[..]}
 Only JSON goes to stdout; diagnostics go to stderr.
@@ -18,6 +19,7 @@ from .errors import TellPaintError, Cancelled
 from .jobs import run_job
 from .remote.config import redact
 from .registry import Registry
+from .resources import resource_snapshot
 
 _out_lock = threading.Lock()
 
@@ -58,6 +60,10 @@ def main() -> int:
         cmd = msg.get("cmd")
         if cmd == "capabilities":
             emit({"event": "capabilities", "backends": reg.describe()})
+        elif cmd == "diagnostics":
+            from .resources import resource_snapshot
+
+            emit({"event": "diagnostics", "resources": resource_snapshot()})
         elif cmd == "run":
             jid = str(msg.get("id"))
 
@@ -67,7 +73,9 @@ def main() -> int:
 
             try:
                 check()
-                result = run_job(reg, msg, lambda s, t, jid=jid: emit({"event": "progress", "id": jid, "step": s, "total": t}), check)
+                emit({"event": "phase", "id": jid, "phase": "initializing"})
+                result = run_job(reg, msg, lambda s, t, jid=jid: emit({"event": "progress", "id": jid, "step": s, "total": t}), check,
+                                 phase=lambda ph, jid=jid: emit({"event": "phase", "id": jid, "phase": ph}))
                 emit({"event": "result", "id": jid, **result})
             except TellPaintError as e:
                 emit({"event": "error", "id": jid, "error": e.to_dict()})

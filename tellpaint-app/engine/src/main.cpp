@@ -3,9 +3,13 @@
 //   tellpaint-engine capabilities  --python PY --worker-dir DIR
 //   tellpaint-engine run REQUEST.json --workspace DIR --python PY --worker-dir DIR
 // Output: JSON lines on stdout (progress/result/error). Exit: 0 ok, 1 validation, 2 runtime, 3 cancelled.
+#include <atomic>
+#include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <thread>
 #include "json.hpp"
 #include "operations.hpp"
 #include "worker_process.hpp"
@@ -20,6 +24,33 @@ static int fail(int code, const std::string& kind, const std::string& msg) {
   std::cout << Json(JObject{{"event", "error"}, {"error", JObject{{"code", kind}, {"message", msg}}}}).dump() << "\n";
   return code;
 }
+
+// Job id as the worker reports it: strings unchanged, other JSON values as their JSON text (7 -> "7").
+static std::string job_id_text(const Json& id) { return id.is_string() ? id.str() : id.dump(); }
+
+// Polls --cancel-file; when it appears, forwards a cancel for the job to the worker.
+// Joined on destruction (declared after the WorkerProcess so it stops before the pipe closes).
+struct CancelWatcher {
+  std::atomic<bool> done{false};
+  std::thread t;
+  CancelWatcher(WorkerProcess& w, std::string path, std::string job_id) {
+    if (path.empty()) return;
+    t = std::thread([this, &w, path, job_id] {
+      while (!done) {
+        std::error_code ec;
+        if (std::filesystem::exists(path, ec)) {
+          try { w.send_cancel(job_id); } catch (const std::exception&) {}
+          return;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      }
+    });
+  }
+  ~CancelWatcher() {
+    done = true;
+    if (t.joinable()) t.join();
+  }
+};
 
 int main(int argc, char** argv) {
   if (argc < 2) return fail(1, "validation", "usage: tellpaint-engine ops|capabilities|run REQUEST.json");
@@ -55,7 +86,11 @@ int main(int argc, char** argv) {
     msg["cmd"] = "run";
     if (!msg.count("id")) msg["id"] = "job1";
     msg["workspace"] = arg(argc, argv, "--workspace", ".");  // Engine owns the workspace root, not the client
+    // The cancel file belongs to this invocation: a file left at the same path by an earlier run must not cancel it.
+    std::string cancel_path = arg(argc, argv, "--cancel-file", "");
+    if (!cancel_path.empty()) { std::error_code ec; std::filesystem::remove(cancel_path, ec); }
     WorkerProcess w(python, wdir);
+    CancelWatcher cancel(w, cancel_path, job_id_text(msg["id"]));
     w.send_line(Json(msg).dump());
     while (auto l = w.read_line()) {
       Json ev;
