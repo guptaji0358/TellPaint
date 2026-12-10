@@ -63,6 +63,11 @@ Item {
                                 font.bold: true
                                 color: b.selectable ? "#1d7a33" : "#8a5a00"
                             }
+                            Label {
+                                text: page.statusText(b.status)
+                                font.bold: true
+                                color: b.status === "ready" ? "#1d7a33" : "#8a5a00"
+                            }
                         }
                         GridLayout {
                             columns: 2
@@ -93,5 +98,11 @@ Item {
         }
     }
 
+    function statusText(st) {
+        return ({ ready: "Ready", not_installed: "Not installed", dependencies_missing: "Dependencies missing",
+                  weights_missing: "Weights missing", hardware_unavailable: "Hardware unavailable",
+                  insufficient_resources: "Insufficient resources", not_validated: "Not validated on real hardware",
+                  restricted: "Restricted" })[st] || (st || "")
+    }
     function fmtV(v) { return v === null || v === undefined ? "unknown" : (v ? "yes" : "no") }
 }
