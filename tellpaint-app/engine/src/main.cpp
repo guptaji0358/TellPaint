@@ -104,7 +104,8 @@ int main(int argc, char** argv) {
         w.send_line(R"({"cmd":"shutdown"})");
         auto* er = ev.find("error"); auto* c = er ? er->find("code") : nullptr;
         std::string code = c && c->is_string() ? c->str() : "";
-        return code == "cancelled" ? 3 : (code == "validation" || code == "backend_unavailable") ? 1 : 2;
+        // duplicate_job: the request was rejected before any work ran, like a validation failure.
+        return code == "cancelled" ? 3 : (code == "validation" || code == "backend_unavailable" || code == "duplicate_job") ? 1 : 2;
       }
     }
     return fail(2, "runtime", "worker exited unexpectedly");
