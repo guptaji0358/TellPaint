@@ -56,3 +56,9 @@ Rules:
 - The explicit GPU authorization gate stays in place. Do not bypass it.
 - Never submit a Kaggle GPU job without the user's explicit approval for that job.
 - Respect the 1,800-second Kaggle session limit in every job configuration and plan.
+
+## 5. Commit messages
+
+- When the user asks to commit and does not supply a commit message, Claude writes the message itself.
+- The message describes what the staged change does, in plain words.
+- Claude still lists the paths and states the message it used in its reply, so the user can review it.

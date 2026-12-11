@@ -51,10 +51,12 @@ def test_editor_and_controller_edit_ops_are_the_contract_edit_ops():
         assert op in SPEC_OPS, op
         assert SPEC_OPS[op]["tier"] == "compute", op
         assert SPEC_OPS[op]["needs_image"] is True, op
-    # The editor and the controller expose the same set of ops, and it is the spec's image-to-image set
-    # minus the generation/conditioned ops (image.generate, image.edit) that the editor does not submit.
+    # The editor and the controller expose the same set of ops: exactly the spec's image-input ops.
+    # image.edit is intentionally included (the editor offers it); its eligibility is enforced by the
+    # controller/worker, not by omitting it from the operation set.
     assert set(EDIT_OPS) == set(AppController.EDIT_OPS)
-    assert set(EDIT_OPS) == {op for op in SPEC_OPS if SPEC_OPS[op]["needs_image"]} - {"image.edit"}
+    assert set(EDIT_OPS) == {op for op in SPEC_OPS if SPEC_OPS[op]["needs_image"]}
+    assert "image.edit" in EDIT_OPS
 
 
 def test_editor_sends_mask_only_for_ops_whose_worker_schema_needs_one():
@@ -72,9 +74,15 @@ def test_worker_schema_and_path_params_are_the_generated_contract():
 
 def test_editor_refuses_image_edit_because_the_controller_does_not_submit_it(tmp_path):
     t = Fake()
+    # FLUX.2 is present, weights complete, but NOT validated: it must be refused and nothing submitted.
+    unvalidated_checks = {"dependencies": {"ok": True, "detail": "ok"}, "weights": {"ok": True, "detail": "complete"},
+                          "hardware": {"ok": True, "detail": "cuda"}, "validation": {"ok": False, "detail": "NOT validated"},
+                          "initialization": {"ok": None, "detail": "not loaded yet"}}
     t.events = [{"event": "capabilities", "backends": [
         {"name": "opencv-classical", "kind": "classical", "available": True, "validated": True, "checks": {},
-         "operations": ["image.inpaint", "image.outpaint", "image.upscale", "image.denoise", "image.adjust"]}]}]
+         "operations": ["image.inpaint", "image.outpaint", "image.upscale", "image.denoise", "image.adjust"]},
+        {"name": "flux2-klein-4b", "kind": "ai", "license": "test", "available": True, "validated": False,
+         "reason": "", "checks": unvalidated_checks, "operations": ["image.generate", "image.edit"]}]}]
     c = AppController(t, str(tmp_path / "ws"), event_timeout=0)
     (tmp_path / "ws").mkdir()
     from tellpaint_desktop.bridge import Bridge
@@ -87,7 +95,8 @@ def test_editor_refuses_image_edit_because_the_controller_does_not_submit_it(tmp
     assert ed.openImage(str(src)) == ""
     r = json.loads(ed.runEdit("image.edit", json.dumps({"prompt": "make it blue"})))
     assert r["job_id"] is None
-    assert any("not an editing operation" in e for e in r["errors"]), r
+    assert any("flux2-klein-4b" in e and "not validated" in e.lower() for e in r["errors"]), r
+    assert not [m for m in t.sent if m.get("cmd") == "run"]  # unvalidated FLUX.2 cannot execute
 
 
 class StubEditBackend:
