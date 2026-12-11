@@ -170,6 +170,10 @@ def rebuild(check: dict) -> tuple[bool, str]:
     """Run every configured compile command. Returns (ok, compiler diagnostics on failure)."""
     for b in check["builds"]:
         try:
+            (APP / b["cwd"] / b["out"]).parent.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            return False, f"{b['name']}: could not create output dir: {exc}"
+        try:
             proc = subprocess.run(b["cmd"], cwd=APP / b["cwd"], capture_output=True, text=True, timeout=900)
         except OSError as exc:
             return False, f"{b['name']}: could not start compiler: {exc}"
