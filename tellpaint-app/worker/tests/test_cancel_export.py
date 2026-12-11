@@ -60,8 +60,10 @@ def test_cancel_running_job_stops_between_steps_and_leaves_no_partial_output(tmp
     assert _outputs(tmp_path) == [], "no partial artifacts may be written for a cancelled job"
 
 
-def test_queued_job_cancelled_over_protocol_never_runs(tmp_path):
-    """Send cancel before run on the real worker stdin; the job must end as cancelled with no result."""
+def test_cancel_before_run_is_ignored_so_a_later_run_with_the_same_id_is_not_poisoned(tmp_path):
+    """A cancel for an ID that is not live is a stale cancel (commit e383cd7): it must not affect the next run.
+
+    Send cancel before run on the real worker stdin; the run is accepted and completes normally."""
     req = _gen_req(tmp_path, "q1")
     lines = [json.dumps({"cmd": "cancel", "id": "q1"}), json.dumps({"cmd": "run", **req}),
              json.dumps({"cmd": "shutdown"})]
@@ -71,9 +73,8 @@ def test_queued_job_cancelled_over_protocol_never_runs(tmp_path):
     assert p.returncode == 0, p.stderr
     events = [json.loads(x) for x in p.stdout.splitlines() if x.strip()]
     job_events = [e for e in events if e.get("id") == "q1"]
-    assert [e["event"] for e in job_events] == ["error"], job_events
-    assert job_events[0]["error"]["code"] == "cancelled"
-    assert _outputs(tmp_path) == []
+    assert job_events[-1]["event"] == "result", job_events
+    assert not [e for e in job_events if e["event"] == "error"], job_events
 
 
 def test_export_reopens_with_expected_dimensions_and_format(tmp_path):

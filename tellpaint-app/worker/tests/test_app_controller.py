@@ -45,6 +45,8 @@ def backend(name, kind="ai", available=True, validated=True, ops=("image.generat
 FLUX_CHECKS = {"dependencies": {"ok": True, "detail": "ok"}, "weights": {"ok": False, "detail": "absent"},
                "hardware": {"ok": None, "detail": "not checked"}, "validation": {"ok": False, "detail": "NOT validated"},
                "initialization": {"ok": False, "detail": "not loaded"}}
+# Same checks with weights present: the state a validated, selectable FLUX.2 backend is in.
+READY_FLUX_CHECKS = dict(FLUX_CHECKS, weights={"ok": True, "detail": "present"})
 CAPS = [backend("flux2-klein-4b", available=False, validated=False, reason="weights not present locally", checks=FLUX_CHECKS),
         backend("opencv-classical", kind="classical", ops=("image.upscale",)),
         backend("sdxs-onnx-devonly", kind="dev"),
@@ -247,7 +249,7 @@ from PIL import Image  # noqa: E402
 
 def _edit_ctl(tmp_path, validated):
     flux = backend("flux2-klein-4b", available=True, validated=validated,
-                   ops=("image.generate", "image.edit"), checks=FLUX_CHECKS)
+                   ops=("image.generate", "image.edit"), checks=READY_FLUX_CHECKS)
     t = FakeTransport(caps=[flux, backend("opencv-classical", kind="classical", ops=("image.inpaint",))])
     c = AppController(t, workspace=str(tmp_path))
     c.refresh_backends()
@@ -292,7 +294,7 @@ def test_image_edit_validation_rejects_bad_requests_without_sending(tmp_path, pa
 
 
 def test_image_edit_result_completes_the_job_lifecycle(tmp_path):
-    flux = backend("flux2-klein-4b", available=True, validated=True, ops=("image.edit",), checks=FLUX_CHECKS)
+    flux = backend("flux2-klein-4b", available=True, validated=True, ops=("image.edit",), checks=READY_FLUX_CHECKS)
     t = FakeTransport(caps=[flux], on_run=happy_run)
     c = AppController(t, workspace=str(tmp_path))
     c.refresh_backends()
