@@ -154,6 +154,26 @@ def test_failing_unit_tests_on_fresh_binary_are_fail(world):
     assert rec["reason"].startswith("exit 1")
 
 
+def test_missing_build_dir_is_created_before_compiling(world):
+    """Clean checkout: engine/build/ does not exist. The output dir must be created before g++ runs."""
+    import shutil
+    shutil.rmtree(world.app / "engine/build")
+    seen = []
+    real_run = world.run
+
+    def run_checking_dir(cmd, cwd=None, **kwargs):
+        if cmd[0] == "g++":
+            seen.append((world.app / "engine/build").is_dir())
+        return real_run(cmd, cwd=cwd, **kwargs)
+
+    world.app.joinpath("engine").mkdir(exist_ok=True)
+    verify.subprocess.run = run_checking_dir
+    ok, diag = verify.rebuild(verify.CHECKS["engine_unit"])
+    assert ok, diag
+    assert seen == [True, True]
+    assert (world.app / "engine/build/engine_tests.exe").is_file()
+
+
 def test_pass_always_reports_a_fresh_or_rebuilt_binary(world):
     """Freshness and test results come from one decision, so PASS can never sit beside a stale-binary reason."""
     for state, when in (("fresh", NOW), ("stale", OLD)):
