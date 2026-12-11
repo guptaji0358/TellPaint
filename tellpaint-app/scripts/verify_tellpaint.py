@@ -38,9 +38,19 @@ HISTORY_KEEP = 10
 
 # Each pytest check runs with `cwd` as the working directory; paths are relative to that cwd.
 CHECKS = {
+    # Engine: both binaries are rebuilt (docs/BUILD.md commands) whenever any source is newer than either one.
+    # Tests run only against a binary proven fresh in this run, so PASS implies fresh.
     "engine_unit": {"component": "engine", "kind": "engine",
                     "binary": "engine/build/engine_tests.exe",
-                    "missing_reason": "engine test binary not built (see docs/BUILD.md)"},
+                    "sources": ["engine/src", "engine/tests"],
+                    "builds": [
+                        {"name": "engine_tests.exe", "cwd": "engine", "out": "build/engine_tests.exe",
+                         "cmd": ["g++", "-std=c++20", "-Wall", "-Wextra", "tests/engine_tests.cpp",
+                                 "-o", "build/engine_tests.exe"]},
+                        {"name": "tellpaint-engine.exe", "cwd": "engine", "out": "build/tellpaint-engine.exe",
+                         "cmd": ["g++", "-std=c++20", "-Wall", "-Wextra", "src/main.cpp",
+                                 "-o", "build/tellpaint-engine.exe"]},
+                    ]},
     "protocol_duplicate_job": {"component": "protocol", "kind": "pytest", "cwd": ".",
                                "paths": ["tests/test_protocol_duplicate_job.py"]},
     "worker_duplicate_job": {"component": "worker", "kind": "pytest", "cwd": "worker",
@@ -51,7 +61,7 @@ CHECKS = {
                  "paths": ["tests/test_contract_consistency.py"]},
     "root_integration": {"component": "root", "kind": "pytest", "cwd": ".",
                          "paths": ["tests/test_packaging.py", "tests/test_e2e_engine.py",
-                                   "tests/test_vertical_slice_e2e.py"]},
+                                   "tests/test_vertical_slice_e2e.py", "tests/test_verify_tellpaint.py"]},
 }
 
 PROFILES = {
@@ -93,9 +103,9 @@ def worktree_identity() -> dict:
 def discover(check: dict) -> tuple[bool, str]:
     """Return (available, reason). Checks only that configured paths exist; never runs anything."""
     if check["kind"] == "engine":
-        if (APP / check["binary"]).is_file():
+        if not stale_reasons(check) or compiler_available(check):
             return True, ""
-        return False, check["missing_reason"]
+        return False, "engine binaries stale or missing and no compiler (g++) on PATH: " + "; ".join(stale_reasons(check))
     base = APP / check["cwd"]
     missing = [p for p in check["paths"] if not (base / p).exists()]
     if missing:
@@ -138,29 +148,83 @@ def run_pytest(check: dict) -> dict:
     return {"status": status, "reason": reason, "tests": tests, "duration": round(time.time() - t0, 2)}
 
 
+def compiler_available(check: dict) -> bool:
+    return all(shutil.which(b["cmd"][0]) for b in check["builds"])
+
+
+def stale_reasons(check: dict) -> list[str]:
+    """Empty list means every engine binary exists and is at least as new as every engine source file."""
+    sources = [p for d in check["sources"] for p in (APP / d).rglob("*") if p.is_file()]
+    newest = max((p.stat().st_mtime for p in sources), default=0.0)
+    reasons = []
+    for b in check["builds"]:
+        out = APP / b["cwd"] / b["out"]
+        if not out.is_file():
+            reasons.append(f"{b['name']} missing")
+        elif out.stat().st_mtime < newest:
+            reasons.append(f"{b['name']} older than engine sources")
+    return reasons
+
+
+def rebuild(check: dict) -> tuple[bool, str]:
+    """Run every configured compile command. Returns (ok, compiler diagnostics on failure)."""
+    for b in check["builds"]:
+        try:
+            proc = subprocess.run(b["cmd"], cwd=APP / b["cwd"], capture_output=True, text=True, timeout=900)
+        except OSError as exc:
+            return False, f"{b['name']}: could not start compiler: {exc}"
+        if proc.returncode != 0:
+            diag = (proc.stderr + proc.stdout).strip()[-1500:]
+            return False, f"{b['name']}: compiler exit {proc.returncode}\n{diag}"
+    return True, ""
+
+
 def run_engine(check: dict) -> dict:
-    binary = APP / check["binary"]
+    """Freshness first, then tests. A PASS can only come from a binary proven fresh in this run."""
     t0 = time.time()
-    proc = subprocess.run([str(binary)], cwd=APP, capture_output=True, text=True, timeout=600)
+    binary = APP / check["binary"]
+
+    def result(status: str, reason: str, freshness: str, tests: list[dict] | None = None, sha: str = "") -> dict:
+        return {"status": status, "reason": reason, "freshness": freshness, "tests": tests or [],
+                "duration": round(time.time() - t0, 2), "binary_sha256": sha}
+
+    stale = stale_reasons(check)
+    rebuilt = False
+    if stale:
+        if not compiler_available(check):
+            return result("NOT AVAILABLE", "stale or missing engine binaries and no compiler (g++): "
+                          + "; ".join(stale), "stale")
+        ok, diag = rebuild(check)
+        if not ok:
+            return result("FAIL", "engine rebuild failed before unit tests: " + diag, "rebuild_failed",
+                          [{"id": "engine::rebuild", "status": "FAIL", "time": 0.0}])
+        rebuilt = True
+        still = stale_reasons(check)
+        if still:
+            return result("FAIL", "engine binaries still stale after rebuild: " + "; ".join(still), "stale")
+
+    try:
+        proc = subprocess.run([str(binary)], cwd=APP, capture_output=True, text=True, timeout=600)
+    except OSError as exc:
+        return result("FAIL", f"engine test binary could not run: {exc}", "rebuilt" if rebuilt else "fresh",
+                      [{"id": f"{check['binary']}::engine_tests", "status": "FAIL", "time": 0.0}])
     ok = proc.returncode == 0
     test = {"id": f"{check['binary']}::engine_tests", "status": "PASS" if ok else "FAIL", "time": 0.0}
-    src_newer = (APP / "engine/src/main.cpp").stat().st_mtime > binary.stat().st_mtime
     reason = "" if ok else f"exit {proc.returncode}: {proc.stdout[-300:]}"
-    if src_newer:
-        reason = (reason + "; " if reason else "") + "binary older than engine/src/main.cpp (rebuild per docs/BUILD.md)"
-    return {"status": "PASS" if ok else "FAIL", "reason": reason, "tests": [test],
-            "duration": round(time.time() - t0, 2),
-            "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest()[:16]}
+    sha = hashlib.sha256(binary.read_bytes()).hexdigest()[:16]
+    return result("PASS" if ok else "FAIL", reason, "rebuilt" if rebuilt else "fresh", [test], sha)
 
 
 def run_check(cid: str, check: dict) -> dict:
-    available, reason = discover(check)
     rec = {"id": cid, "component": check["component"], "kind": check["kind"]}
+    if check["kind"] == "engine":
+        rec.update(run_engine(check))
+        return rec
+    available, reason = discover(check)
     if not available:
         rec.update(status="NOT AVAILABLE", reason=reason, tests=[], duration=0.0)
         return rec
-    result = run_engine(check) if check["kind"] == "engine" else run_pytest(check)
-    rec.update(result)
+    rec.update(run_pytest(check))
     return rec
 
 
