@@ -19,6 +19,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -27,10 +28,14 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-SCHEMA = 1
+SCHEMA = 2  # 2: provenance (full HEAD, dirty, untracked, source fingerprint) and paired JSON/Markdown reports
+# Source inputs covered by the fingerprint, relative to tellpaint-app. .verify/ output is never an input.
+FINGERPRINT_DIRS = ["engine", "worker", "desktop", "contracts", "tests", "scripts"]
+ENGINE_TEST_SOURCE = "engine/tests/engine_tests.cpp"
 APP = Path(__file__).resolve().parents[1]  # tellpaint-app of the current worktree
 REPORT_DIR = APP / ".verify"
 REPORT = REPORT_DIR / "last_report.json"
+REPORT_MD = REPORT_DIR / "last_report.md"
 PREVIOUS = REPORT_DIR / "previous_report.json"
 BASELINE = REPORT_DIR / "last_green_baseline.json"
 HISTORY = REPORT_DIR / "history"
@@ -89,15 +94,64 @@ def git(*args: str) -> str:
         return ""
 
 
+def git_bytes(*args: str) -> bytes:
+    try:
+        out = subprocess.run(["git", *args], cwd=APP, capture_output=True, timeout=60)
+        return out.stdout if out.returncode == 0 else b""
+    except (OSError, subprocess.TimeoutExpired):
+        return b""
+
+
+# Pathspec excluding verifier output: .verify/ is written by this script and never counts as dirty state.
+OUTPUT_EXCLUDE = [":(exclude).verify"]
+
+
+def source_fingerprint(untracked: list[str]) -> str:
+    """Hash of HEAD plus the bytes of every tracked or untracked (non-ignored) file in FINGERPRINT_DIRS."""
+    h = hashlib.sha256()
+    h.update(git("rev-parse", "HEAD").encode())
+    listed = git_bytes("ls-files", "-co", "--exclude-standard", "-z", "--", *FINGERPRINT_DIRS).decode()
+    for rel in sorted(p for p in listed.split("\0") if p):
+        h.update(b"\0file\0" + rel.replace("\\", "/").encode())
+        path = APP / rel
+        if path.is_file():
+            h.update(path.read_bytes())
+    h.update(b"\0untracked\0" + "\0".join(sorted(untracked)).encode())
+    return h.hexdigest()[:32]
+
+
+def source_state() -> dict:
+    """Dirty state and untracked count, excluding .verify/ output. Dirty means any tracked change or untracked file."""
+    lines = [ln for ln in git_bytes("status", "--porcelain", "--untracked-files=normal", "--", ".", *OUTPUT_EXCLUDE)
+             .decode(errors="replace").splitlines() if ln.strip()]
+    untracked = [ln[3:].strip().strip('"') for ln in lines if ln.startswith("??")]
+    return {"dirty": bool(lines), "untracked_count": len(untracked), "untracked": untracked,
+            "changed_entries": len(lines) - len(untracked)}
+
+
 def worktree_identity() -> dict:
     top = git("rev-parse", "--show-toplevel")
+    state = source_state()
     return {
         "app_dir": str(APP.resolve()),
         "git_toplevel": top,
         "git_common_dir": git("rev-parse", "--git-common-dir"),
         "branch": git("rev-parse", "--abbrev-ref", "HEAD"),
         "head": git("rev-parse", "--short", "HEAD"),
+        "head_full": git("rev-parse", "HEAD"),
+        "dirty": state["dirty"],
+        "untracked_count": state["untracked_count"],
+        "changed_entries": state["changed_entries"],
+        "source_fingerprint": source_fingerprint(state["untracked"]),
     }
+
+
+def engine_assertion_count() -> int | None:
+    """Static count of CHECK(...) macro uses in the engine test source. None when the source is absent."""
+    src = APP / ENGINE_TEST_SOURCE
+    if not src.is_file():
+        return None
+    return len(re.findall(r"\bCHECK\(", src.read_text(encoding="utf-8", errors="replace")))
 
 
 def discover(check: dict) -> tuple[bool, str]:
@@ -282,16 +336,64 @@ def compare(current: dict, ident: dict) -> dict:
 
 
 def archive_previous() -> None:
-    """Keep the old report in history before it is replaced; never delete the green baseline."""
-    old = load(REPORT)
-    if old is None:
+    """Archive the previous JSON and Markdown report together, as one history pair. Never touches the baseline."""
+    old_json = REPORT
+    if not old_json.is_file():
         return
     HISTORY.mkdir(parents=True, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    (HISTORY / f"report-{stamp}.json").write_text(json.dumps(old, indent=2), encoding="utf-8")
-    shutil.copyfile(REPORT, PREVIOUS)
-    for old_file in sorted(HISTORY.glob("report-*.json"))[:-HISTORY_KEEP]:
+    shutil.copyfile(old_json, HISTORY / f"report-{stamp}.json")
+    if REPORT_MD.is_file():
+        shutil.copyfile(REPORT_MD, HISTORY / f"report-{stamp}.md")
+    shutil.copyfile(old_json, PREVIOUS)
+    pairs = sorted(HISTORY.glob("report-*.json"))
+    for old_file in pairs[:-HISTORY_KEEP]:
         old_file.unlink()
+        (old_file.with_suffix(".md")).unlink(missing_ok=True)
+
+
+def baseline_eligibility(report: dict) -> list[str]:
+    """Reasons the baseline must NOT be updated. Empty list means eligible."""
+    reasons = []
+    if report["profile"] != "full":
+        reasons.append(f"profile is {report['profile']}, not full")
+    if report["counts"]["FAIL"]:
+        reasons.append(f"{report['counts']['FAIL']} check(s) FAIL")
+    if report["counts"]["NOT AVAILABLE"]:
+        reasons.append(f"{report['counts']['NOT AVAILABLE']} check(s) NOT AVAILABLE")
+    if report["engine"]["freshness"] not in ("fresh", "rebuilt"):
+        reasons.append(f"engine freshness is {report['engine']['freshness']}")
+    prov = report["provenance"]
+    if prov["dirty"]:
+        reasons.append("working tree is dirty")
+    if prov["untracked_count"]:
+        reasons.append(f"{prov['untracked_count']} untracked file(s)")
+    return reasons
+
+
+def render_markdown(report: dict) -> str:
+    """Markdown view of the same report dict that is written as JSON. Nothing here adds facts."""
+    p, e, b = report["provenance"], report["engine"], report["baseline"]
+    lines = [
+        "# TellPaint verification report", "",
+        f"- Run timestamp: {report['generated_at']}",
+        f"- Profile: {report['profile']}",
+        f"- Result: {report['counts']['PASS']} PASS, {report['counts']['FAIL']} FAIL, "
+        f"{report['counts']['NOT AVAILABLE']} NOT AVAILABLE",
+        f"- HEAD: {p['head_full']}",
+        f"- Branch: {p['branch']}",
+        f"- Source fingerprint: {p['source_fingerprint']}",
+        f"- Dirty: {'yes' if p['dirty'] else 'no'} ({p['changed_entries']} changed entries)",
+        f"- Untracked files: {p['untracked_count']}",
+        f"- Engine freshness: {e['freshness']} (static CHECK count: {e['assertion_count']})",
+        f"- Baseline: {b['update']}",
+        f"- Baseline comparison: {b['comparison']}", "",
+        "## Checks", "", "| Check | Status | Tests | Reason |", "|---|---|---|---|",
+    ]
+    for c in report["checks"]:
+        reason = (c.get("reason") or "").replace("|", "\\|").replace("\n", " ")[:160]
+        lines.append(f"| {c['id']} | {c['status']} | {len(c.get('tests', []))} | {reason} |")
+    return "\n".join(lines) + "\n"
 
 
 def main() -> int:
@@ -319,29 +421,47 @@ def main() -> int:
 
     ident = worktree_identity()
     checks = [run_check(cid, CHECKS[cid]) for cid in ids]
+    engine_rec = next((c for c in checks if c["kind"] == "engine"), None)
     report = {
         "schema": SCHEMA,
         "config_hash": config_hash(),
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "worktree": ident,
+        "provenance": {k: ident[k] for k in ("head_full", "branch", "dirty", "untracked_count",
+                                             "changed_entries", "source_fingerprint")},
         "python": sys.version.split()[0],
         "profile": profile,
+        "engine": {
+            "freshness": engine_rec.get("freshness", "not run") if engine_rec else "not run",
+            "assertion_count": engine_assertion_count() if engine_rec else None,
+        },
         "checks": checks,
         "counts": {s: sum(1 for c in checks if c["status"] == s) for s in ("PASS", "FAIL", "NOT AVAILABLE")},
     }
     report["comparison"] = compare(report, ident)
+    reasons = baseline_eligibility(report)
+    report["baseline"] = {
+        "file": BASELINE.name,
+        "update": "updated" if not reasons else "withheld: " + "; ".join(reasons),
+        "comparison": "compared" if report["comparison"]["baseline"]["compatible"] else
+                      "withheld: " + report["comparison"]["baseline"]["reason"],
+    }
 
+    # JSON and Markdown are rendered from the same dict, before either file is written.
+    json_text = json.dumps(report, indent=2)
+    md_text = render_markdown(report)
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
     archive_previous()
-    REPORT.write_text(json.dumps(report, indent=2), encoding="utf-8")
-
-    # Green baseline is updated only by a complete, fully passing run of this worktree's configuration.
-    if profile == "full" and report["counts"]["FAIL"] == 0 and report["counts"]["NOT AVAILABLE"] == 0:
-        BASELINE.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    REPORT.write_text(json_text, encoding="utf-8")
+    REPORT_MD.write_text(md_text, encoding="utf-8")
+    if not reasons:
+        BASELINE.write_text(json_text, encoding="utf-8")
 
     for c in checks:
         print(f"{c['status']:14} {c['id']:24} {c.get('reason', '')}")
+    print(f"baseline: {report['baseline']['update']}")
     print(f"report: {REPORT}")
+    print(f"report: {REPORT_MD}")
     return 1 if report["counts"]["FAIL"] else 0
 
 
