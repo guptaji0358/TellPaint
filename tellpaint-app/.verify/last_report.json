@@ -1,0 +1,3404 @@
+{
+  "schema": 1,
+  "config_hash": "b5a2da4c78536a11",
+  "generated_at": "2026-12-12T11:01:06+00:00",
+  "worktree": {
+    "app_dir": "D:\\Apps\\MyApps\\Pendiing\\projects\\AstroForge\\.astroforge\\.claude\\worktrees\\verify-195218\\tellpaint-app",
+    "git_toplevel": "D:/Apps/MyApps/Pendiing/projects/AstroForge/.astroforge/.claude/worktrees/verify-195218",
+    "git_common_dir": "D:/Apps/MyApps/Pendiing/projects/AstroForge/.git",
+    "branch": "Claude/engine-verification-audit-195218",
+    "head": "f676cc2"
+  },
+  "python": "3.13.15",
+  "profile": "full",
+  "checks": [
+    {
+      "id": "engine_unit",
+      "component": "engine",
+      "kind": "engine",
+      "status": "PASS",
+      "reason": "",
+      "freshness": "fresh",
+      "tests": [
+        {
+          "id": "engine/build/engine_tests.exe::engine_tests",
+          "status": "PASS",
+          "time": 0.0
+        }
+      ],
+      "duration": 0.23,
+      "binary_sha256": "c1ebdad9dd20a080"
+    },
+    {
+      "id": "protocol_duplicate_job",
+      "component": "protocol",
+      "kind": "pytest",
+      "status": "PASS",
+      "reason": "",
+      "tests": [
+        {
+          "id": "tests.test_protocol_duplicate_job::test_worker_duplicate_reply_has_engine_error_shape",
+          "status": "PASS",
+          "time": 0.566
+        },
+        {
+          "id": "tests.test_protocol_duplicate_job::test_engine_maps_duplicate_job_to_validation_style_exit_code",
+          "status": "PASS",
+          "time": 0.008
+        }
+      ],
+      "duration": 3.51
+    },
+    {
+      "id": "worker_duplicate_job",
+      "component": "worker",
+      "kind": "pytest",
+      "status": "PASS",
+      "reason": "",
+      "tests": [
+        {
+          "id": "tests.test_worker_duplicate_job::test_duplicate_while_running_is_rejected_and_original_survives",
+          "status": "PASS",
+          "time": 0.817
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_duplicate_while_pending_does_not_disturb_queue",
+          "status": "PASS",
+          "time": 0.377
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_numeric_and_string_ids_normalize_to_the_same_job",
+          "status": "PASS",
+          "time": 0.784
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_id_is_reusable_after_normal_completion",
+          "status": "PASS",
+          "time": 0.397
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_id_is_reusable_after_cancellation",
+          "status": "PASS",
+          "time": 0.858
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_stale_cancel_does_not_cancel_a_later_job",
+          "status": "PASS",
+          "time": 0.382
+        }
+      ],
+      "duration": 5.01
+    },
+    {
+      "id": "worker_all",
+      "component": "worker",
+      "kind": "pytest",
+      "status": "PASS",
+      "reason": "",
+      "tests": [
+        {
+          "id": "tests.test_app_controller::test_refresh_shows_flux_as_unavailable_and_unvalidated_with_reasons",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_app_controller::test_default_selection_never_contains_unvalidated_or_dev_or_remote_backends",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_app_controller::test_generate_refuses_unselectable_backend_and_submits_nothing",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_backend_missing_reason_is_shown_when_unavailable_classical",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_validation_rejects_bad_requests[-512-512-None-Prompt]",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_validation_rejects_bad_requests[   -512-512-None-Prompt]",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_validation_rejects_bad_requests[x-100-512-None-Width]",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_validation_rejects_bad_requests[x-512-515-None-Height]",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_validation_rejects_bad_requests[x-512-512--1-Seed]",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_validation_rejects_bad_requests[x-512-512-4294967296-Seed]",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_app_controller::test_validation_rejects_bad_requests[x-True-512-None-Width]",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_validation_accepts_good_request",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_app_controller::test_generate_builds_canonical_request_and_no_extra_model_params",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_job_walks_lifecycle_and_completes_with_real_steps_only",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_intermediate_states_are_observed_in_order",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_app_controller::test_failed_job_presents_structured_error",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_app_controller::test_cancel_sends_worker_cancel_and_ends_cancelled",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_app_controller::test_cancel_of_finished_job_is_refused",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_app_controller::test_close_cancels_active_jobs_then_shuts_down_worker",
+          "status": "PASS",
+          "time": 1.024
+        },
+        {
+          "id": "tests.test_app_controller::test_worker_death_fails_active_job_instead_of_hanging",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_app_controller::test_diagnostics_show_unmeasured_values_as_none_not_fabricated",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_app_controller::test_resource_snapshot_has_no_fabricated_gpu_when_nvidia_smi_missing",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_app_controller::test_image_edit_refused_while_flux_unvalidated_and_nothing_is_sent",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_app_controller::test_image_edit_request_carries_prompt_seed_refs_and_never_a_mask",
+          "status": "PASS",
+          "time": 0.018
+        },
+        {
+          "id": "tests.test_app_controller::test_image_edit_validation_rejects_bad_requests_without_sending[params0-prompt]",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_app_controller::test_image_edit_validation_rejects_bad_requests_without_sending[params1-prompt]",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_app_controller::test_image_edit_validation_rejects_bad_requests_without_sending[params2-at most 3]",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_app_controller::test_image_edit_validation_rejects_bad_requests_without_sending[params3-not found]",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_app_controller::test_image_edit_validation_rejects_bad_requests_without_sending[params4-rejected]",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_app_controller::test_image_edit_result_completes_the_job_lifecycle",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_cancel_export::test_cancel_before_execution_produces_no_output",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_cancel_export::test_cancel_running_job_stops_between_steps_and_leaves_no_partial_output",
+          "status": "PASS",
+          "time": 0.022
+        },
+        {
+          "id": "tests.test_cancel_export::test_cancel_before_run_is_ignored_so_a_later_run_with_the_same_id_is_not_poisoned",
+          "status": "PASS",
+          "time": 0.376
+        },
+        {
+          "id": "tests.test_cancel_export::test_export_reopens_with_expected_dimensions_and_format",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_run_passes_documented_pipeline_args_and_reports_progress",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_load_is_offline_local_only_bf16_with_offload_and_cached",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_falls_back_to_fp16_when_bf16_unsupported",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad0]",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad1]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad2]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad3]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad4]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad5]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad6]",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad7]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad8]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad9]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad10]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad11]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad12]",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_param_validation_rejects_before_any_model_load[bad13]",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_validate_params_defaults",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_unsupported_op_rejected",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_cancel_mid_generation_propagates",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_oom_becomes_structured_error_and_frees_cache",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_load_failure_is_backend_unavailable",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_unavailable_reasons",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_hf_cache_uses_refs_main_and_requires_complete_snapshot",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_never_selected_by_default_even_when_fully_available",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_default_registry_never_falls_back_to_sdxs_or_procedural",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_real_worker_flux_is_unavailable_here_and_nothing_imported",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_partial_snapshot_is_reported_incomplete",
+          "status": "PASS",
+          "time": 0.044
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_sends_source_as_conditioning_image_and_snaps_size",
+          "status": "PASS",
+          "time": 0.013
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_passes_references_in_order_and_records_metadata",
+          "status": "PASS",
+          "time": 0.015
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_seed_is_propagated_to_generator",
+          "status": "PASS",
+          "time": 0.014
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_cancel_mid_generation_propagates",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_oom_is_structured_error",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_param_validation_rejects_before_model_load[params0]",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_param_validation_rejects_before_model_load[params1]",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_param_validation_rejects_before_model_load[params2]",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_param_validation_rejects_before_model_load[params3]",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_param_validation_rejects_before_model_load[params4]",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_param_validation_rejects_before_model_load[params5]",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_param_validation_rejects_before_model_load[params6]",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_mask_is_refused_explicitly",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_source_size_bounds",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_reference_limit",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_missing_source_is_validation_error",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_never_selected_by_default_even_when_available",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_edit_unavailable_without_weights_reports_reason",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_adapter::test_operation_contract_matches_engine_registry",
+          "status": "PASS",
+          "time": 0.019
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_valid_dataset_and_successful_load",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_reports_written_with_required_keys",
+          "status": "PASS",
+          "time": 0.068
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_invalid_manifest_or_hash_mismatch_fails",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_missing_model_components_fail",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_missing_offline_dependency_fails",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_old_diffusers_fails",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_unsupported_fp16_stops_without_alternative",
+          "status": "PASS",
+          "time": 0.014
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_bf16_request_is_refused_not_silently_used",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_adapter_forced_fp16_does_not_fall_back_to_bf16",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_adapter_rejects_unknown_dtype",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_gpu_unavailable_is_blocked",
+          "status": "PASS",
+          "time": 0.015
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_insufficient_memory_during_load_fails",
+          "status": "PASS",
+          "time": 0.016
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_partial_component_failure_is_named",
+          "status": "PASS",
+          "time": 0.035
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_cleanup_failure_is_reported_not_hidden",
+          "status": "PASS",
+          "time": 0.038
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_authorization_gate_blocks_gpu_without_approval",
+          "status": "PASS",
+          "time": 0.013
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_cli_without_flag_writes_blocked_report",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_unexpected_exception_still_writes_failed_report",
+          "status": "PASS",
+          "time": 0.023
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_checkpoint_survives_a_later_crash_and_keeps_integrity_stage",
+          "status": "PASS",
+          "time": 0.027
+        },
+        {
+          "id": "tests.test_flux2_load_test::test_integrity_timing_recorded_on_success",
+          "status": "PASS",
+          "time": 0.041
+        },
+        {
+          "id": "tests.test_flux2_resources::test_static_model_limits_are_self_consistent",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_flux2_resources::test_malformed_threshold_env_is_a_validation_error[abc]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_flux2_resources::test_malformed_threshold_env_is_a_validation_error[-1]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_flux2_resources::test_malformed_threshold_env_is_a_validation_error[nan]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_flux2_resources::test_malformed_threshold_env_is_a_validation_error[inf]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_flux2_resources::test_threshold_defaults_and_override",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_flux2_resources::test_cuda_probe_reads_devices_and_compute_capability",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_flux2_resources::test_cuda_probe_no_gpu_and_missing_torch_fail_soft",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_flux2_resources::test_cuda_probe_records_error_instead_of_raising",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_flux2_resources::test_ram_probe_returns_numbers_or_a_reason",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_flux2_resources::test_insufficient_vram_blocks_before_loading",
+          "status": "PASS",
+          "time": 0.017
+        },
+        {
+          "id": "tests.test_flux2_resources::test_insufficient_ram_blocks_and_explains_offload",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_flux2_resources::test_adequate_host_is_available_with_device_report",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_flux2_resources::test_unmeasurable_vram_is_reported_not_blocked",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_flux2_resources::test_unknown_ram_is_not_blocked",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_flux2_resources::test_malformed_gate_env_is_reported_as_unavailable",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_flux2_resources::test_missing_packages_short_circuit_diagnostics",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_flux2_resources::test_diagnostics_never_loads_a_pipeline",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_remote_core::test_config_rejects_secret_keys",
+          "status": "PASS",
+          "time": 0.024
+        },
+        {
+          "id": "tests.test_remote_core::test_config_env_overrides_and_validation",
+          "status": "PASS",
+          "time": 0.018
+        },
+        {
+          "id": "tests.test_remote_core::test_default_is_not_configured",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_remote_core::test_redact_masks_env_token",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_core::test_bundle_refuses_weights_and_detects_tamper",
+          "status": "PASS",
+          "time": 0.044
+        },
+        {
+          "id": "tests.test_remote_core::test_remote_never_auto_selected_and_unconfigured_is_unavailable",
+          "status": "PASS",
+          "time": 5.173
+        },
+        {
+          "id": "tests.test_remote_core::test_remote_requires_unvalidated_opt_in",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_remote_core::test_success_progress_and_idempotent_reuse",
+          "status": "PASS",
+          "time": 0.138
+        },
+        {
+          "id": "tests.test_remote_core::test_live_progress_forwarded",
+          "status": "PASS",
+          "time": 0.094
+        },
+        {
+          "id": "tests.test_remote_core::test_not_ready_provider",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_core::test_submit_quota_and_auth_become_unavailable[exc0-quota]",
+          "status": "PASS",
+          "time": 0.022
+        },
+        {
+          "id": "tests.test_remote_core::test_submit_quota_and_auth_become_unavailable[exc1-401]",
+          "status": "PASS",
+          "time": 0.031
+        },
+        {
+          "id": "tests.test_remote_core::test_interrupted_session_then_reattach_without_resubmit",
+          "status": "PASS",
+          "time": 0.105
+        },
+        {
+          "id": "tests.test_remote_core::test_remote_job_gone_blocks_instead_of_resubmitting",
+          "status": "PASS",
+          "time": 0.056
+        },
+        {
+          "id": "tests.test_remote_core::test_failed_remote_job_reports_structured_error",
+          "status": "PASS",
+          "time": 0.066
+        },
+        {
+          "id": "tests.test_remote_core::test_timeout_keeps_job_reattachable",
+          "status": "PASS",
+          "time": 0.027
+        },
+        {
+          "id": "tests.test_remote_core::test_cancel_calls_provider_and_raises_cancelled",
+          "status": "PASS",
+          "time": 0.042
+        },
+        {
+          "id": "tests.test_remote_core::test_corrupt_download_rejected",
+          "status": "PASS",
+          "time": 0.081
+        },
+        {
+          "id": "tests.test_remote_core::test_bad_params_fail_before_any_remote_call",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_remote_core::test_loopback_end_to_end_inference",
+          "status": "PASS",
+          "time": 0.567
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_every_check_runs_and_passes_and_failures_carry_code_and_hint",
+          "status": "PASS",
+          "time": 0.43
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_access_failures_are_classified[answer0-not_found_or_forbidden]",
+          "status": "PASS",
+          "time": 0.19
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_access_failures_are_classified[answer1-not_found_or_forbidden]",
+          "status": "PASS",
+          "time": 0.19
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_access_failures_are_classified[answer2-auth_failed]",
+          "status": "PASS",
+          "time": 0.193
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_access_failures_are_classified[answer3-rate_limited]",
+          "status": "PASS",
+          "time": 0.179
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_access_failures_are_classified[answer4-cli_error]",
+          "status": "PASS",
+          "time": 0.161
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_timeout_or_crash_at_any_call_is_never_a_pass[error0-timeout-datasets status-access]",
+          "status": "PASS",
+          "time": 0.191
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_timeout_or_crash_at_any_call_is_never_a_pass[error0-timeout-datasets metadata-private]",
+          "status": "PASS",
+          "time": 0.197
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_timeout_or_crash_at_any_call_is_never_a_pass[error0-timeout-datasets files-file_list]",
+          "status": "PASS",
+          "time": 0.199
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_timeout_or_crash_at_any_call_is_never_a_pass[error0-timeout-datasets download-manifest]",
+          "status": "PASS",
+          "time": 0.193
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_timeout_or_crash_at_any_call_is_never_a_pass[error1-cli_error-datasets status-access]",
+          "status": "PASS",
+          "time": 0.182
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_timeout_or_crash_at_any_call_is_never_a_pass[error1-cli_error-datasets metadata-private]",
+          "status": "PASS",
+          "time": 0.182
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_timeout_or_crash_at_any_call_is_never_a_pass[error1-cli_error-datasets files-file_list]",
+          "status": "PASS",
+          "time": 0.19
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_timeout_or_crash_at_any_call_is_never_a_pass[error1-cli_error-datasets download-manifest]",
+          "status": "PASS",
+          "time": 0.188
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_default_runner_turns_a_subprocess_timeout_into_a_failed_check",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_metadata_identity_and_privacy[info0-identity-identity_mismatch]",
+          "status": "PASS",
+          "time": 0.211
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_metadata_identity_and_privacy[info1-identity-identity_mismatch]",
+          "status": "PASS",
+          "time": 0.195
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_metadata_identity_and_privacy[info2-identity-metadata_unavailable]",
+          "status": "PASS",
+          "time": 0.199
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_metadata_identity_and_privacy[info3-private-privacy_unknown]",
+          "status": "PASS",
+          "time": 0.204
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_dataset_of_another_owner_is_refused_without_a_call",
+          "status": "PASS",
+          "time": 0.177
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_missing_configuration_says_what_to_set",
+          "status": "PASS",
+          "time": 0.17
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_duplicate_or_broken_rows_fail_even_after_all_required_files[vae/diffusion_pytorch_model.safetensors,1,2026-12-07-duplicate_files]",
+          "status": "PASS",
+          "time": 0.196
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_duplicate_or_broken_rows_fail_even_after_all_required_files[garbage line-listing_unreadable]",
+          "status": "PASS",
+          "time": 0.166
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_cli_warning_after_the_list_is_ignored",
+          "status": "PASS",
+          "time": 0.191
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_invalid_directory_structure[<lambda>-NESTED]",
+          "status": "PASS",
+          "time": 0.171
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_invalid_directory_structure[<lambda>-FLATTENED]",
+          "status": "PASS",
+          "time": 0.189
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_invalid_directory_structure[<lambda>-archive not unpacked]",
+          "status": "PASS",
+          "time": 0.187
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_invalid_directory_structure[<lambda>-UNSAFE path0]",
+          "status": "PASS",
+          "time": 0.196
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_invalid_directory_structure[<lambda>-UNSAFE path1]",
+          "status": "PASS",
+          "time": 0.185
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>0]",
+          "status": "PASS",
+          "time": 0.225
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>1]",
+          "status": "PASS",
+          "time": 0.237
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>2]",
+          "status": "PASS",
+          "time": 0.22
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>3]",
+          "status": "PASS",
+          "time": 0.219
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>4]",
+          "status": "PASS",
+          "time": 0.203
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>5]",
+          "status": "PASS",
+          "time": 0.235
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>6]",
+          "status": "PASS",
+          "time": 0.22
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>7]",
+          "status": "PASS",
+          "time": 0.252
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>8]",
+          "status": "PASS",
+          "time": 0.226
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>9]",
+          "status": "PASS",
+          "time": 0.244
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>10]",
+          "status": "PASS",
+          "time": 0.264
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>11]",
+          "status": "PASS",
+          "time": 0.215
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>12]",
+          "status": "PASS",
+          "time": 0.226
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_tampered_manifest_is_rejected_by_the_pin[<lambda>13]",
+          "status": "PASS",
+          "time": 0.253
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_malformed_manifest[{not json]",
+          "status": "PASS",
+          "time": 0.213
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_malformed_manifest[\\xff\\xfe]",
+          "status": "PASS",
+          "time": 0.183
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_malformed_manifest[{\"schema\": 1, \"schema\": 1}]",
+          "status": "PASS",
+          "time": 0.189
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_malformed_manifest[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]",
+          "status": "PASS",
+          "time": 0.201
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_oversized_manifest_is_never_downloaded",
+          "status": "PASS",
+          "time": 0.186
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_manifest_that_differs_from_its_listed_size_is_rejected",
+          "status": "PASS",
+          "time": 0.167
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_missing_and_pre_rename_manifest",
+          "status": "PASS",
+          "time": 0.186
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_same_size_content_change_passes_metadata_but_fails_content",
+          "status": "PASS",
+          "time": 0.225
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_submit_starts_nothing_for_an_invalid_dataset[kw0]",
+          "status": "PASS",
+          "time": 0.187
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_submit_starts_nothing_for_an_invalid_dataset[kw1]",
+          "status": "PASS",
+          "time": 0.177
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_submit_starts_nothing_for_an_invalid_dataset[kw2]",
+          "status": "PASS",
+          "time": 0.204
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_submit_starts_nothing_for_an_invalid_dataset[kw3]",
+          "status": "PASS",
+          "time": 0.177
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_submit_with_a_valid_dataset_still_needs_approval",
+          "status": "PASS",
+          "time": 0.25
+        },
+        {
+          "id": "tests.test_remote_dataset_validation::test_plan_says_the_dataset_was_not_checked",
+          "status": "PASS",
+          "time": 0.022
+        },
+        {
+          "id": "tests.test_remote_deps::test_shipped_manifest_is_valid_locked_and_has_no_torch_or_weights",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_deps::test_manifest_rejects_bad_input[<lambda>-schema]",
+          "status": "PASS",
+          "time": 0.041
+        },
+        {
+          "id": "tests.test_remote_deps::test_manifest_rejects_bad_input[<lambda>-target]",
+          "status": "PASS",
+          "time": 0.014
+        },
+        {
+          "id": "tests.test_remote_deps::test_manifest_rejects_bad_input[<lambda>-requirements]",
+          "status": "PASS",
+          "time": 0.013
+        },
+        {
+          "id": "tests.test_remote_deps::test_manifest_rejects_bad_input[<lambda>-filename]",
+          "status": "PASS",
+          "time": 0.013
+        },
+        {
+          "id": "tests.test_remote_deps::test_manifest_rejects_bad_input[<lambda>-sha256]",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_remote_deps::test_manifest_rejects_bad_input[<lambda>-provided]",
+          "status": "PASS",
+          "time": 0.014
+        },
+        {
+          "id": "tests.test_remote_deps::test_good_wheelhouse_verifies_and_closure_ok",
+          "status": "PASS",
+          "time": 0.06
+        },
+        {
+          "id": "tests.test_remote_deps::test_missing_wheel_detected",
+          "status": "PASS",
+          "time": 0.016
+        },
+        {
+          "id": "tests.test_remote_deps::test_unlisted_wheel_detected",
+          "status": "PASS",
+          "time": 0.019
+        },
+        {
+          "id": "tests.test_remote_deps::test_corrupt_and_tampered_wheels_rejected",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_deps::test_wrong_python_or_platform_rejected",
+          "status": "PASS",
+          "time": 0.12
+        },
+        {
+          "id": "tests.test_remote_deps::test_invalid_wheel_contents_rejected",
+          "status": "PASS",
+          "time": 0.056
+        },
+        {
+          "id": "tests.test_remote_deps::test_closure_conflicts_reported",
+          "status": "PASS",
+          "time": 0.076
+        },
+        {
+          "id": "tests.test_remote_deps::test_lock_from_report_prunes_provided_packages_and_markers",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_deps::test_prepare_uses_hash_pinned_binary_only_offline_flags_and_verifies",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_remote_deps::test_prepare_rejects_tampered_download",
+          "status": "PASS",
+          "time": 0.044
+        },
+        {
+          "id": "tests.test_remote_deps::test_prepare_requires_lock",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_deps::test_offline_install_simulation_with_real_pip_no_index",
+          "status": "PASS",
+          "time": 1.731
+        },
+        {
+          "id": "tests.test_remote_deps::test_simulation_reports_pip_failure",
+          "status": "PASS",
+          "time": 0.122
+        },
+        {
+          "id": "tests.test_remote_deps::test_dataset_dir_contains_only_wheels_manifest_and_metadata",
+          "status": "PASS",
+          "time": 0.049
+        },
+        {
+          "id": "tests.test_remote_deps::test_kernel_setup_missing_dataset_has_clear_message",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_remote_deps::test_kernel_setup_detects_missing_corrupt_and_wrong_python",
+          "status": "PASS",
+          "time": 0.029
+        },
+        {
+          "id": "tests.test_remote_deps::test_kernel_setup_provided_torch_check",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_deps::test_kernel_setup_install_is_offline_and_targeted",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_remote_deps::test_kernel_setup_main_writes_structured_error",
+          "status": "PASS",
+          "time": 0.051
+        },
+        {
+          "id": "tests.test_remote_deps::test_kernel_setup_real_offline_install_and_import",
+          "status": "PASS",
+          "time": 2.73
+        },
+        {
+          "id": "tests.test_remote_deps::test_kaggle_bundle_attaches_wheels_dataset_and_enables_offline_setup",
+          "status": "PASS",
+          "time": 0.141
+        },
+        {
+          "id": "tests.test_remote_deps::test_kaggle_without_wheels_dataset_keeps_previous_behaviour",
+          "status": "PASS",
+          "time": 0.137
+        },
+        {
+          "id": "tests.test_remote_deps::test_doctor_check_demands_wheels_when_offline",
+          "status": "PASS",
+          "time": 0.067
+        },
+        {
+          "id": "tests.test_remote_deps::test_wheels_dataset_env_var",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_remote_first_run::test_absent_from_own_kernels_allows_one_push",
+          "status": "PASS",
+          "time": 0.145
+        },
+        {
+          "id": "tests.test_remote_first_run::test_all_pages_are_read_before_deciding",
+          "status": "PASS",
+          "time": 0.132
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages0]",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages1]",
+          "status": "PASS",
+          "time": 0.025
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages2]",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages3]",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages4]",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages5]",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages6]",
+          "status": "PASS",
+          "time": 0.029
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages7]",
+          "status": "PASS",
+          "time": 0.031
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages8]",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages9]",
+          "status": "PASS",
+          "time": 0.029
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages10]",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages11]",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages12]",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages13]",
+          "status": "PASS",
+          "time": 0.029
+        },
+        {
+          "id": "tests.test_remote_first_run::test_anything_but_a_clean_absence_refuses[pages14]",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_remote_first_run::test_other_status_answers_never_consult_the_listing[status0]",
+          "status": "PASS",
+          "time": 0.029
+        },
+        {
+          "id": "tests.test_remote_first_run::test_other_status_answers_never_consult_the_listing[status1]",
+          "status": "PASS",
+          "time": 0.029
+        },
+        {
+          "id": "tests.test_remote_first_run::test_other_status_answers_never_consult_the_listing[status2]",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_remote_first_run::test_other_status_answers_never_consult_the_listing[status3]",
+          "status": "PASS",
+          "time": 0.026
+        },
+        {
+          "id": "tests.test_remote_first_run::test_other_status_answers_never_consult_the_listing[status4]",
+          "status": "PASS",
+          "time": 0.029
+        },
+        {
+          "id": "tests.test_remote_first_run::test_recorded_run_is_not_replaced",
+          "status": "PASS",
+          "time": 0.041
+        },
+        {
+          "id": "tests.test_remote_first_run::test_absence_does_not_replace_the_approval",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_remote_first_run::test_existing_dataset_gets_a_new_version_before_the_push",
+          "status": "PASS",
+          "time": 0.126
+        },
+        {
+          "id": "tests.test_remote_first_run::test_refused_new_version_starts_no_run",
+          "status": "PASS",
+          "time": 0.118
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_submit_builds_private_gpu_kernel_without_secrets",
+          "status": "PASS",
+          "time": 0.118
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_status_mapping[status \"KernelWorkerStatus.COMPLETE\"-succeeded]",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_status_mapping[RUNNING-running]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_status_mapping[QUEUED-queued]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_status_mapping[ERROR-failed]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_status_mapping[CANCEL_ACKNOWLEDGED-cancelled]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_error_classification_and_redaction[401 Unauthorized-ProviderAuthError]",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_error_classification_and_redaction[GPU quota exceeded-ProviderQuotaError]",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_error_classification_and_redaction[404 Not Found-JobGone]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_error_classification_and_redaction[connection reset-TransientProviderError]",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_check_reports_missing_pieces",
+          "status": "PASS",
+          "time": 0.039
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_kaggle_cancel_is_honest_and_capabilities_declared",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_fetch_copies_out_dir",
+          "status": "PASS",
+          "time": 0.014
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_noop_training_installs_verified_checkpoints_outside_source",
+          "status": "PASS",
+          "time": 0.344
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_training_resume_from_checkpoint",
+          "status": "PASS",
+          "time": 0.331
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_training_rejected_for_inference_only_provider_and_bad_ckpt_dir",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_unknown_trainer_reports_structured_remote_failure",
+          "status": "PASS",
+          "time": 0.25
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_status_ignores_words_inside_kernel_ref",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_submit_reattaches_to_live_kernel_without_pushing",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_submit_existing_dataset_creates_new_version",
+          "status": "PASS",
+          "time": 0.099
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_submit_waits_for_dataset_and_gives_up",
+          "status": "PASS",
+          "time": 0.095
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_missing_weights_dataset_is_config_error_not_job_gone",
+          "status": "PASS",
+          "time": 0.091
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_kernel_script_locates_mounts_by_content",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_redaction_covers_kaggle_json",
+          "status": "PASS",
+          "time": 0.022
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_cli_never_inherits_stdin",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_remote_backend_cannot_recurse",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_runner_failure_behind_complete_kernel_keeps_structured_error",
+          "status": "PASS",
+          "time": 0.068
+        },
+        {
+          "id": "tests.test_remote_kaggle_training::test_checkpoint_path_traversal_from_remote_is_refused",
+          "status": "PASS",
+          "time": 0.025
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_outputs_of_another_or_unnamed_run_are_never_used[0ldrun000000]",
+          "status": "PASS",
+          "time": 0.187
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_outputs_of_another_or_unnamed_run_are_never_used[]",
+          "status": "PASS",
+          "time": 0.171
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_cached_outputs_of_a_different_run_are_not_reused",
+          "status": "PASS",
+          "time": 0.176
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_reconciled_job_gets_a_new_run_id_and_new_outputs",
+          "status": "PASS",
+          "time": 0.226
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_reattached_live_run_is_recorded_without_a_run_id",
+          "status": "PASS",
+          "time": 0.138
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_artifacts_outside_the_manifest_are_refused[../../secret.png]",
+          "status": "PASS",
+          "time": 0.1
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_artifacts_outside_the_manifest_are_refused[status.json]",
+          "status": "PASS",
+          "time": 0.1
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_artifacts_outside_the_manifest_are_refused[missing.bin]",
+          "status": "PASS",
+          "time": 0.098
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_training_checkpoints_of_two_runs_do_not_overwrite_each_other",
+          "status": "PASS",
+          "time": 0.238
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_authorization_and_cache_are_bound_to_provider_settings",
+          "status": "PASS",
+          "time": 0.15
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_expired_authorization_starts_nothing_and_is_gone",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_authorization_does_not_expire_a_run_already_submitted",
+          "status": "PASS",
+          "time": 0.171
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_simultaneous_identical_requests_submit_once[False]",
+          "status": "PASS",
+          "time": 0.22
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_simultaneous_identical_requests_submit_once[True]",
+          "status": "PASS",
+          "time": 0.256
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_simultaneous_reattach_downloads_do_not_corrupt_each_other",
+          "status": "PASS",
+          "time": 0.155
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_late_outcome_cannot_overwrite_a_newer_run_or_revive_a_cleared_one",
+          "status": "PASS",
+          "time": 0.038
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_outcome_is_not_written_while_another_process_holds_the_lock",
+          "status": "PASS",
+          "time": 0.024
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_kaggle_binding_and_kernel_script_carry_the_run",
+          "status": "PASS",
+          "time": 0.126
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_preflight_passes_only_for_the_recorded_run[run1-0]",
+          "status": "PASS",
+          "time": 0.054
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_preflight_passes_only_for_the_recorded_run[run2-1]",
+          "status": "PASS",
+          "time": 0.018
+        },
+        {
+          "id": "tests.test_remote_lifecycle::test_preflight_passes_only_for_the_recorded_run[None-1]",
+          "status": "PASS",
+          "time": 0.019
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_plan_makes_no_kaggle_call",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_submit_without_flag_refused_with_zero_calls",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_flag_without_fresh_grant_refused_and_nothing_pushed",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_authorize_then_submit_pushes_once_and_consumes_grant",
+          "status": "PASS",
+          "time": 0.149
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_second_submit_needs_a_new_grant",
+          "status": "PASS",
+          "time": 0.146
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_preflight_grant_does_not_authorize_loadtest",
+          "status": "PASS",
+          "time": 0.016
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_expired_grant_refused",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_live_run_is_reattached_and_not_duplicated",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_status_reads_only",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_status_with_no_kernel_reports_cleanly_not_a_crash",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_remote_loadtest_cli::test_dispatch_through_remote_main",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_submit_without_grant_never_touches_the_cli",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_missing_weights_setting_fails_before_grant_is_spent",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_approved_submit_is_private_offline_gpu_and_time_capped",
+          "status": "PASS",
+          "time": 0.11
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_grant_is_single_use",
+          "status": "PASS",
+          "time": 0.086
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_live_run_is_reattached_not_duplicated",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_preflight_grant_does_not_authorize_loadtest",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_generated_kernel_script_has_no_credentials_and_compiles",
+          "status": "PASS",
+          "time": 0.085
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_kernel_script_does_not_install_or_download",
+          "status": "PASS",
+          "time": 0.097
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_kernel_installs_only_from_the_attached_wheelhouse",
+          "status": "PASS",
+          "time": 0.112
+        },
+        {
+          "id": "tests.test_remote_loadtest_submit::test_kernel_keeps_going_when_offline_install_fails",
+          "status": "PASS",
+          "time": 0.114
+        },
+        {
+          "id": "tests.test_remote_preflight::test_all_good_report_passes_and_notes_non_native_bf16",
+          "status": "PASS",
+          "time": 0.019
+        },
+        {
+          "id": "tests.test_remote_preflight::test_small_gpu_and_missing_model_are_blockers",
+          "status": "PASS",
+          "time": 0.015
+        },
+        {
+          "id": "tests.test_remote_preflight::test_failed_install_skips_dependent_checks_but_keeps_hardware",
+          "status": "PASS",
+          "time": 0.013
+        },
+        {
+          "id": "tests.test_remote_preflight::test_real_probes_and_protocol_on_this_machine",
+          "status": "PASS",
+          "time": 9.317
+        },
+        {
+          "id": "tests.test_remote_preflight::test_plan_and_unapproved_submit_never_touch_the_cli",
+          "status": "PASS",
+          "time": 0.078
+        },
+        {
+          "id": "tests.test_remote_preflight::test_approved_submit_is_private_offline_and_time_capped",
+          "status": "PASS",
+          "time": 0.269
+        },
+        {
+          "id": "tests.test_remote_preflight::test_live_run_is_not_duplicated",
+          "status": "PASS",
+          "time": 0.061
+        },
+        {
+          "id": "tests.test_remote_preflight::test_generated_kernel_script_runs_locally",
+          "status": "PASS",
+          "time": 3.784
+        },
+        {
+          "id": "tests.test_remote_preflight::test_second_preflight_reuses_the_existing_dataset",
+          "status": "PASS",
+          "time": 0.199
+        },
+        {
+          "id": "tests.test_remote_preflight::test_unattached_dataset_warning_reaches_the_user",
+          "status": "PASS",
+          "time": 0.21
+        },
+        {
+          "id": "tests.test_remote_safety::test_missing_authorization_starts_nothing",
+          "status": "PASS",
+          "time": 0.077
+        },
+        {
+          "id": "tests.test_remote_safety::test_request_parameters_cannot_authorize",
+          "status": "PASS",
+          "time": 0.133
+        },
+        {
+          "id": "tests.test_remote_safety::test_provider_refuses_direct_submit_without_or_with_spent_grant",
+          "status": "PASS",
+          "time": 0.191
+        },
+        {
+          "id": "tests.test_remote_safety::test_training_needs_authorization_too",
+          "status": "PASS",
+          "time": 0.052
+        },
+        {
+          "id": "tests.test_remote_safety::test_grant_is_single_use_bound_to_the_request_and_expires",
+          "status": "PASS",
+          "time": 0.173
+        },
+        {
+          "id": "tests.test_remote_safety::test_authorize_command_needs_the_exact_flag",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_remote_safety::test_repeated_requests_reattach_and_push_once",
+          "status": "PASS",
+          "time": 0.387
+        },
+        {
+          "id": "tests.test_remote_safety::test_unknown_status_before_submit_refuses[KernelWorkerStatus.SOMETHING_NEW]",
+          "status": "PASS",
+          "time": 0.157
+        },
+        {
+          "id": "tests.test_remote_safety::test_unknown_status_before_submit_refuses[]",
+          "status": "PASS",
+          "time": 0.141
+        },
+        {
+          "id": "tests.test_remote_safety::test_unknown_status_before_submit_refuses[unexpected banner\\ntext]",
+          "status": "PASS",
+          "time": 0.169
+        },
+        {
+          "id": "tests.test_remote_safety::test_unknown_status_while_waiting_stops_and_never_resubmits",
+          "status": "PASS",
+          "time": 0.393
+        },
+        {
+          "id": "tests.test_remote_safety::test_ambiguous_push_blocks_duplicates_until_reconciled[failure0]",
+          "status": "PASS",
+          "time": 0.356
+        },
+        {
+          "id": "tests.test_remote_safety::test_ambiguous_push_blocks_duplicates_until_reconciled[failure1]",
+          "status": "PASS",
+          "time": 0.388
+        },
+        {
+          "id": "tests.test_remote_safety::test_ambiguous_push_blocks_duplicates_until_reconciled[failure2]",
+          "status": "PASS",
+          "time": 0.401
+        },
+        {
+          "id": "tests.test_remote_safety::test_rejected_push_leaves_no_block_but_needs_new_authorization",
+          "status": "PASS",
+          "time": 0.322
+        },
+        {
+          "id": "tests.test_remote_safety::test_failed_run_is_not_retried_without_new_authorization",
+          "status": "PASS",
+          "time": 0.085
+        },
+        {
+          "id": "tests.test_remote_safety::test_unsafe_or_corrupt_records_fail_closed[{\"state\": \"cancelled\"}]",
+          "status": "PASS",
+          "time": 0.093
+        },
+        {
+          "id": "tests.test_remote_safety::test_unsafe_or_corrupt_records_fail_closed[{\"state\": \"lost\"}]",
+          "status": "PASS",
+          "time": 0.08
+        },
+        {
+          "id": "tests.test_remote_safety::test_unsafe_or_corrupt_records_fail_closed[{\"state\": \"weird\"}]",
+          "status": "PASS",
+          "time": 0.088
+        },
+        {
+          "id": "tests.test_remote_safety::test_unsafe_or_corrupt_records_fail_closed[{broken]",
+          "status": "PASS",
+          "time": 0.075
+        },
+        {
+          "id": "tests.test_remote_safety::test_unsafe_or_corrupt_records_fail_closed[[]]",
+          "status": "PASS",
+          "time": 0.082
+        },
+        {
+          "id": "tests.test_remote_safety::test_concurrent_submission_is_locked_out",
+          "status": "PASS",
+          "time": 0.073
+        },
+        {
+          "id": "tests.test_remote_safety::test_cancel_requested_still_counts_as_running",
+          "status": "PASS",
+          "time": 0.016
+        },
+        {
+          "id": "tests.test_remote_safety::test_upload_failure_before_push_is_known_not_started",
+          "status": "PASS",
+          "time": 0.258
+        },
+        {
+          "id": "tests.test_remote_safety::test_provider_failure_never_falls_back[failure0]",
+          "status": "PASS",
+          "time": 0.196
+        },
+        {
+          "id": "tests.test_remote_safety::test_provider_failure_never_falls_back[failure1]",
+          "status": "PASS",
+          "time": 0.16
+        },
+        {
+          "id": "tests.test_remote_safety::test_provider_failure_never_falls_back[failure2]",
+          "status": "PASS",
+          "time": 0.169
+        },
+        {
+          "id": "tests.test_remote_safety::test_only_free_or_local_providers_exist",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[Authorization: Bearer abcDEF123456.ghij-kl-abcDEF123456.ghij-kl]",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[{'Authorization': 'Bearer abcDEF123456ghij'}-abcDEF123456ghij]",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[sent bearer abcDEF123456ghij to server-abcDEF123456ghij]",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[Authorization: Basic dXNlcjpwYXNzd29yZA==-dXNlcjpwYXNzd29yZA]",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[token KGAT_0123456789abcdef0123456789abcdef rejected-0123456789abcdef]",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[{\"access_token\": \"ya29.a0AfH6SMBxxxxyyyy\", \"refresh_token\": \"1//0gAbCdEfGhIj\"}-1//0gAbCdEfGhIj]",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[{\"access_token\": \"ya29.a0AfH6SMBxxxxyyyy\"}-a0AfH6SMB]",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[refresh_token=rt-ABCDEF123456&x=1-rt-ABCDEF123456]",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[client_secret: GOCSPX-abcdef123456-abcdef123456]",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[KAGGLE_API_TOKEN=abcdef0123456789-abcdef0123456789]",
+          "status": "PASS",
+          "time": 0.013
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[id eyJhbGciOiJI.eyJzdWIiOiIx.SflKxwRJSMeK-eyJzdWIiOiIx]",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[GET https://s/f?X-Goog-Signature=0a1b2c3d4e5f&y=2-0a1b2c3d4e5f]",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[proxy http://bob:hunter2pass@proxy:80 failed-hunter2pass]",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_token_shapes_are_redacted[Set-Cookie: sessionabcdef123-sessionabcdef123]",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_cached_oauth_credential_values_are_redacted_wherever_they_appear",
+          "status": "PASS",
+          "time": 0.025
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_ordinary_text_survives",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_preflight_unknown_status_refuses_to_submit",
+          "status": "PASS",
+          "time": 0.073
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_repeated_preflight_submit_does_not_push_over_a_vanished_run",
+          "status": "PASS",
+          "time": 0.298
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_preflight_ambiguous_push_blocks_the_next_submit",
+          "status": "PASS",
+          "time": 0.224
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_report_separates_measurements_from_thresholds",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_configured_thresholds_reach_the_kernel_script",
+          "status": "PASS",
+          "time": 0.229
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_time_budget_exhaustion_gives_incomplete_report_with_earlier_results",
+          "status": "PASS",
+          "time": 0.025
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_probe_timeout_is_incomplete_not_pass",
+          "status": "PASS",
+          "time": 0.025
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_killed_session_leaves_a_partial_report",
+          "status": "PASS",
+          "time": 0.064
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_crash_is_reported_and_redacted",
+          "status": "PASS",
+          "time": 0.038
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_fetch_of_incomplete_run_is_informative[files0-no preflight.json]",
+          "status": "PASS",
+          "time": 0.023
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_fetch_of_incomplete_run_is_informative[files1-truncated]",
+          "status": "PASS",
+          "time": 0.033
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_fetch_of_incomplete_run_is_informative[files2-imports]",
+          "status": "PASS",
+          "time": 0.041
+        },
+        {
+          "id": "tests.test_remote_safety_reports::test_fetch_while_running_downloads_nothing",
+          "status": "PASS",
+          "time": 0.019
+        },
+        {
+          "id": "tests.test_remote_validation::test_real_pin_has_a_trusted_sha256_for_all_20_files",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_remote_validation::test_successful_validation_keeps_the_four_milestones_apart",
+          "status": "PASS",
+          "time": 0.512
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over0-failed0]",
+          "status": "PASS",
+          "time": 0.373
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over1-failed1]",
+          "status": "PASS",
+          "time": 0.385
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over2-failed2]",
+          "status": "PASS",
+          "time": 0.375
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over3-failed3]",
+          "status": "PASS",
+          "time": 0.36
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over4-failed4]",
+          "status": "PASS",
+          "time": 0.379
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over5-failed5]",
+          "status": "PASS",
+          "time": 0.373
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over6-failed6]",
+          "status": "PASS",
+          "time": 0.36
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over7-failed7]",
+          "status": "PASS",
+          "time": 0.362
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over8-failed8]",
+          "status": "PASS",
+          "time": 0.354
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over9-failed9]",
+          "status": "PASS",
+          "time": 0.389
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over10-failed10]",
+          "status": "PASS",
+          "time": 0.351
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over11-failed11]",
+          "status": "PASS",
+          "time": 0.391
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over12-failed12]",
+          "status": "PASS",
+          "time": 0.323
+        },
+        {
+          "id": "tests.test_remote_validation::test_environment_problems_are_critical[over13-failed13]",
+          "status": "PASS",
+          "time": 0.378
+        },
+        {
+          "id": "tests.test_remote_validation::test_failed_offline_install_leaves_dependent_checks_not_performed",
+          "status": "PASS",
+          "time": 0.331
+        },
+        {
+          "id": "tests.test_remote_validation::test_missing_dataset",
+          "status": "PASS",
+          "time": 0.022
+        },
+        {
+          "id": "tests.test_remote_validation::test_missing_model_file",
+          "status": "PASS",
+          "time": 0.301
+        },
+        {
+          "id": "tests.test_remote_validation::test_wrong_size",
+          "status": "PASS",
+          "time": 0.318
+        },
+        {
+          "id": "tests.test_remote_validation::test_sha256_mismatch_with_the_right_size",
+          "status": "PASS",
+          "time": 0.409
+        },
+        {
+          "id": "tests.test_remote_validation::test_manifest_rewritten_to_match_tampered_files_is_still_rejected",
+          "status": "PASS",
+          "time": 0.478
+        },
+        {
+          "id": "tests.test_remote_validation::test_wrong_revision_manifest",
+          "status": "PASS",
+          "time": 0.44
+        },
+        {
+          "id": "tests.test_remote_validation::test_unexpected_and_duplicate_files",
+          "status": "PASS",
+          "time": 0.378
+        },
+        {
+          "id": "tests.test_remote_validation::test_two_mounted_copies_are_ambiguous",
+          "status": "PASS",
+          "time": 0.342
+        },
+        {
+          "id": "tests.test_remote_validation::test_timeout_gives_not_performed_and_exit_3",
+          "status": "PASS",
+          "time": 0.197
+        },
+        {
+          "id": "tests.test_remote_validation::test_probe_timeout_is_not_a_pass",
+          "status": "PASS",
+          "time": 0.219
+        },
+        {
+          "id": "tests.test_remote_validation::test_crash_in_one_section_keeps_its_cause_and_runs_the_others",
+          "status": "PASS",
+          "time": 0.215
+        },
+        {
+          "id": "tests.test_remote_validation::test_reports_logs_and_exit_codes",
+          "status": "PASS",
+          "time": 3.26
+        },
+        {
+          "id": "tests.test_remote_validation::test_critical_failure_returns_nonzero",
+          "status": "PASS",
+          "time": 3.888
+        },
+        {
+          "id": "tests.test_remote_validation::test_validator_crash_returns_2_and_says_why",
+          "status": "PASS",
+          "time": 0.339
+        },
+        {
+          "id": "tests.test_remote_validation::test_timeout_must_be_bounded[1]",
+          "status": "PASS",
+          "time": 0.023
+        },
+        {
+          "id": "tests.test_remote_validation::test_timeout_must_be_bounded[999999]",
+          "status": "PASS",
+          "time": 0.021
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_nothing_starts_without_explicit_approval",
+          "status": "PASS",
+          "time": 0.056
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_approved_submit_is_private_offline_and_time_capped",
+          "status": "PASS",
+          "time": 0.229
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_incomplete_or_unsafe_configuration_starts_nothing[change0]",
+          "status": "PASS",
+          "time": 0.045
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_incomplete_or_unsafe_configuration_starts_nothing[change1]",
+          "status": "PASS",
+          "time": 0.049
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_incomplete_or_unsafe_configuration_starts_nothing[change2]",
+          "status": "PASS",
+          "time": 0.039
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_bad_dataset_metadata_starts_nothing",
+          "status": "PASS",
+          "time": 0.041
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_ambiguous_push_blocks_further_submissions",
+          "status": "PASS",
+          "time": 0.214
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_live_run_is_not_duplicated",
+          "status": "PASS",
+          "time": 0.044
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_wait_is_bounded",
+          "status": "PASS",
+          "time": 0.017
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_fetch_verifies_hashes_against_the_local_pin",
+          "status": "PASS",
+          "time": 0.497
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_fetch_rejects_inconsistent_or_failed_reports[<lambda>0]",
+          "status": "PASS",
+          "time": 0.477
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_fetch_rejects_inconsistent_or_failed_reports[<lambda>1]",
+          "status": "PASS",
+          "time": 0.469
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_fetch_rejects_inconsistent_or_failed_reports[<lambda>2]",
+          "status": "PASS",
+          "time": 0.498
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_fetch_rejects_inconsistent_or_failed_reports[<lambda>3]",
+          "status": "PASS",
+          "time": 0.535
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_fetch_rejects_inconsistent_or_failed_reports[<lambda>4]",
+          "status": "PASS",
+          "time": 0.449
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_fetch_without_a_report_is_not_performed",
+          "status": "PASS",
+          "time": 0.026
+        },
+        {
+          "id": "tests.test_remote_validation_submit::test_generated_kernel_script_runs_locally",
+          "status": "PASS",
+          "time": 9.934
+        },
+        {
+          "id": "tests.test_remote_weights::test_real_pin_is_the_4b_component_inventory",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_remote_weights::test_complete_dataset_passes_and_manifest_is_deterministic",
+          "status": "PASS",
+          "time": 0.388
+        },
+        {
+          "id": "tests.test_remote_weights::test_missing_component_file_is_named[transformer/diffusion_pytorch_model.safetensors]",
+          "status": "PASS",
+          "time": 0.262
+        },
+        {
+          "id": "tests.test_remote_weights::test_missing_component_file_is_named[text_encoder/model-00002-of-00002.safetensors]",
+          "status": "PASS",
+          "time": 0.308
+        },
+        {
+          "id": "tests.test_remote_weights::test_missing_component_file_is_named[tokenizer/vocab.json]",
+          "status": "PASS",
+          "time": 0.275
+        },
+        {
+          "id": "tests.test_remote_weights::test_missing_component_file_is_named[tokenizer/chat_template.jinja]",
+          "status": "PASS",
+          "time": 0.271
+        },
+        {
+          "id": "tests.test_remote_weights::test_missing_component_file_is_named[vae/diffusion_pytorch_model.safetensors]",
+          "status": "PASS",
+          "time": 0.323
+        },
+        {
+          "id": "tests.test_remote_weights::test_missing_component_file_is_named[vae/config.json]",
+          "status": "PASS",
+          "time": 0.263
+        },
+        {
+          "id": "tests.test_remote_weights::test_missing_component_file_is_named[scheduler/scheduler_config.json]",
+          "status": "PASS",
+          "time": 0.265
+        },
+        {
+          "id": "tests.test_remote_weights::test_same_size_corruption_is_detected[transformer/diffusion_pytorch_model.safetensors]",
+          "status": "PASS",
+          "time": 0.267
+        },
+        {
+          "id": "tests.test_remote_weights::test_same_size_corruption_is_detected[tokenizer/merges.txt]",
+          "status": "PASS",
+          "time": 0.261
+        },
+        {
+          "id": "tests.test_remote_weights::test_truncated_file_is_reported_incomplete",
+          "status": "PASS",
+          "time": 0.267
+        },
+        {
+          "id": "tests.test_remote_weights::test_bad_manifest_fails[<lambda>-WRONG REVISION]",
+          "status": "PASS",
+          "time": 0.296
+        },
+        {
+          "id": "tests.test_remote_weights::test_bad_manifest_fails[<lambda>-WRONG MODEL]",
+          "status": "PASS",
+          "time": 0.25
+        },
+        {
+          "id": "tests.test_remote_weights::test_bad_manifest_fails[<lambda>-INCOMPLETE: no entry for tokenizer/tokenizer.json]",
+          "status": "PASS",
+          "time": 0.251
+        },
+        {
+          "id": "tests.test_remote_weights::test_bad_manifest_fails[<lambda>-INCOMPLETE or wrong entry for vae/config.json]",
+          "status": "PASS",
+          "time": 0.263
+        },
+        {
+          "id": "tests.test_remote_weights::test_bad_manifest_fails[<lambda>-INCOMPLETE: no 'files']",
+          "status": "PASS",
+          "time": 0.23
+        },
+        {
+          "id": "tests.test_remote_weights::test_bad_manifest_fails[<lambda>-not an TellPaint model manifest]",
+          "status": "PASS",
+          "time": 0.227
+        },
+        {
+          "id": "tests.test_remote_weights::test_manifest_that_disagrees_with_a_small_file_fails",
+          "status": "PASS",
+          "time": 0.222
+        },
+        {
+          "id": "tests.test_remote_weights::test_missing_manifest_fails",
+          "status": "PASS",
+          "time": 0.217
+        },
+        {
+          "id": "tests.test_remote_weights::test_unexpected_and_partial_files_fail",
+          "status": "PASS",
+          "time": 0.188
+        },
+        {
+          "id": "tests.test_remote_weights::test_source_check_ignores_extras_and_build_leaves_them_out",
+          "status": "PASS",
+          "time": 0.197
+        },
+        {
+          "id": "tests.test_remote_weights::test_incomplete_source_builds_nothing",
+          "status": "PASS",
+          "time": 0.099
+        },
+        {
+          "id": "tests.test_remote_weights::test_copy_is_used_when_hard_links_are_not_possible",
+          "status": "PASS",
+          "time": 0.243
+        },
+        {
+          "id": "tests.test_remote_weights::test_invalid_build_target_is_refused[robinlab-a/b-]",
+          "status": "PASS",
+          "time": 0.021
+        },
+        {
+          "id": "tests.test_remote_weights::test_invalid_build_target_is_refused[-af-flux2-klein-4b-]",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_remote_weights::test_invalid_build_target_is_refused[robinlab-short-]",
+          "status": "PASS",
+          "time": 0.03
+        },
+        {
+          "id": "tests.test_remote_weights::test_invalid_build_target_is_refused[robinlab-af-flux2-wheels-robinlab/af-flux2-wheels]",
+          "status": "PASS",
+          "time": 0.031
+        },
+        {
+          "id": "tests.test_remote_weights::test_output_inside_source_is_refused",
+          "status": "PASS",
+          "time": 0.032
+        },
+        {
+          "id": "tests.test_remote_weights::test_provider_refuses_invalid_weights_configuration[noslash]",
+          "status": "PASS",
+          "time": 0.037
+        },
+        {
+          "id": "tests.test_remote_weights::test_provider_refuses_invalid_weights_configuration[a/b/c]",
+          "status": "PASS",
+          "time": 0.037
+        },
+        {
+          "id": "tests.test_remote_weights::test_provider_refuses_invalid_weights_configuration[robinlab/]",
+          "status": "PASS",
+          "time": 0.038
+        },
+        {
+          "id": "tests.test_remote_weights::test_provider_refuses_invalid_weights_configuration[robinlab/af flux]",
+          "status": "PASS",
+          "time": 0.035
+        },
+        {
+          "id": "tests.test_remote_weights::test_provider_refuses_invalid_weights_configuration[robinlab/wh]",
+          "status": "PASS",
+          "time": 0.037
+        },
+        {
+          "id": "tests.test_remote_weights::test_cli_plan_and_verify",
+          "status": "PASS",
+          "time": 0.017
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_complete_remote_dataset_is_metadata_ok_but_never_ready",
+          "status": "PASS",
+          "time": 0.19
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_unavailable_or_forbidden_dataset_fails_closed[status0]",
+          "status": "PASS",
+          "time": 0.19
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_unavailable_or_forbidden_dataset_fails_closed[status1]",
+          "status": "PASS",
+          "time": 0.181
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_unavailable_or_forbidden_dataset_fails_closed[status2]",
+          "status": "PASS",
+          "time": 0.185
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_unavailable_or_forbidden_dataset_fails_closed[status3]",
+          "status": "PASS",
+          "time": 0.19
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_unavailable_or_forbidden_dataset_fails_closed[status4]",
+          "status": "PASS",
+          "time": 0.189
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_dataset_still_processing_fails",
+          "status": "PASS",
+          "time": 0.198
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_public_or_unknown_privacy_fails_closed",
+          "status": "PASS",
+          "time": 0.233
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_remote_listing_problems[<lambda>-MISSING [vae]]",
+          "status": "PASS",
+          "time": 0.192
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_remote_listing_problems[<lambda>-MISSING [tokenizer]]",
+          "status": "PASS",
+          "time": 0.196
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_remote_listing_problems[<lambda>-INCOMPLETE or CORRUPT vae/config.json]",
+          "status": "PASS",
+          "time": 0.2
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_remote_listing_problems[<lambda>-UNEXPECTED file: extra.bin]",
+          "status": "PASS",
+          "time": 0.193
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_remote_wrong_revision_manifest_fails",
+          "status": "PASS",
+          "time": 0.202
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_dataset_without_manifest_or_with_odd_listing_fails",
+          "status": "PASS",
+          "time": 0.226
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_invalid_configuration_makes_no_cli_call[]",
+          "status": "PASS",
+          "time": 0.155
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_invalid_configuration_makes_no_cli_call[bad ref]",
+          "status": "PASS",
+          "time": 0.143
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_invalid_configuration_makes_no_cli_call[robinlab/af-flux2-wheels]",
+          "status": "PASS",
+          "time": 0.17
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_preflight_dataset_command_reports_each_check",
+          "status": "PASS",
+          "time": 0.208
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_plan_refuses_the_wheel_dataset_as_weights",
+          "status": "PASS",
+          "time": 0.024
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_kernel_passes_only_a_verified_dataset",
+          "status": "PASS",
+          "time": 0.197
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_kernel_blocks_a_corrupt_dataset",
+          "status": "PASS",
+          "time": 0.216
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_kernel_blocks_a_complete_snapshot_without_manifest",
+          "status": "PASS",
+          "time": 0.199
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_kernel_reports_an_upload_that_lost_model_index",
+          "status": "PASS",
+          "time": 0.191
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_kernel_dataset_check_timeout_is_not_a_pass",
+          "status": "PASS",
+          "time": 0.162
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_weights_probe_runs_as_a_real_child_process",
+          "status": "PASS",
+          "time": 0.419
+        },
+        {
+          "id": "tests.test_remote_weights_preflight::test_file_list_with_windows_blank_lines_is_read_completely",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_sdxs_devonly::test_one_step_is_finite_and_shape_preserving",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_sdxs_devonly::test_dev_backend_is_never_auto_selected",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_sdxs_devonly::test_generates_real_nonconstant_image",
+          "status": "PASS",
+          "time": 46.841
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_startup_sends_ready_and_capabilities",
+          "status": "PASS",
+          "time": 0.184
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_diagnostics_command_round_trip",
+          "status": "PASS",
+          "time": 0.144
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_run_then_cancel_reaches_worker",
+          "status": "PASS",
+          "time": 0.155
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_invalid_worker_output_is_skipped_not_fatal",
+          "status": "PASS",
+          "time": 0.141
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_unexpected_termination_is_reported_as_eof",
+          "status": "PASS",
+          "time": 0.2
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_worker_dying_mid_job_is_observed",
+          "status": "PASS",
+          "time": 0.186
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_clean_shutdown_exits_process",
+          "status": "PASS",
+          "time": 0.226
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_close_terminates_worker_that_does_not_exit",
+          "status": "PASS",
+          "time": 0.16
+        },
+        {
+          "id": "tests.test_subprocess_transport::test_worker_path_is_isolated_to_temp_dir",
+          "status": "PASS",
+          "time": 0.163
+        },
+        {
+          "id": "tests.test_worker::test_generate_requires_opt_in_for_test_backend",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_worker::test_generate_procedural_deterministic_and_sized",
+          "status": "PASS",
+          "time": 0.064
+        },
+        {
+          "id": "tests.test_worker::test_generate_validation[100-64-1]",
+          "status": "PASS",
+          "time": 0.013
+        },
+        {
+          "id": "tests.test_worker::test_generate_validation[64-64-0]",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_worker::test_generate_validation[4096-64-1]",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_worker::test_inpaint_is_pixel_locked_outside_mask",
+          "status": "PASS",
+          "time": 0.133
+        },
+        {
+          "id": "tests.test_worker::test_inpaint_rejects_empty_and_mismatched_mask",
+          "status": "PASS",
+          "time": 0.086
+        },
+        {
+          "id": "tests.test_worker::test_outpaint_expands_and_preserves_original",
+          "status": "PASS",
+          "time": 0.065
+        },
+        {
+          "id": "tests.test_worker::test_upscale_and_bounds",
+          "status": "PASS",
+          "time": 0.062
+        },
+        {
+          "id": "tests.test_worker::test_denoise_reduces_noise",
+          "status": "PASS",
+          "time": 0.341
+        },
+        {
+          "id": "tests.test_worker::test_adjust_exposure_and_identity",
+          "status": "PASS",
+          "time": 0.075
+        },
+        {
+          "id": "tests.test_worker::test_path_traversal_blocked",
+          "status": "PASS",
+          "time": 0.046
+        },
+        {
+          "id": "tests.test_worker::test_unknown_op_and_backend",
+          "status": "PASS",
+          "time": 0.018
+        },
+        {
+          "id": "tests.test_worker::test_corrupt_image_is_validation_error",
+          "status": "PASS",
+          "time": 0.291
+        },
+        {
+          "id": "tests.test_worker::test_cancellation_stops_generation",
+          "status": "PASS",
+          "time": 0.049
+        },
+        {
+          "id": "tests.test_worker::test_flux_backend_reports_unavailable_without_download",
+          "status": "PASS",
+          "time": 0.015
+        },
+        {
+          "id": "tests.test_worker::test_stdio_protocol_end_to_end",
+          "status": "PASS",
+          "time": 4.03
+        },
+        {
+          "id": "tests.test_worker::test_stdio_cancel_command_stops_running_job",
+          "status": "PASS",
+          "time": 0.891
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_bounded_log_caps_lines_and_line_length",
+          "status": "PASS",
+          "time": 0.204
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_bounded_log_redacts_credentials_and_skips_blank",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_stderr_is_captured_and_startup_failure_reports_exit_code",
+          "status": "PASS",
+          "time": 0.159
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_unexpected_exit_fails_active_job_with_context",
+          "status": "PASS",
+          "time": 0.162
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_unresponsive_worker_is_reported_after_startup_timeout",
+          "status": "PASS",
+          "time": 0.422
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_stderr_flood_stays_bounded_and_worker_still_responds",
+          "status": "PASS",
+          "time": 3.792
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_secret_in_stderr_is_redacted",
+          "status": "PASS",
+          "time": 0.122
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_shutdown_is_non_blocking_and_clean_worker_is_not_force_killed",
+          "status": "PASS",
+          "time": 0.14
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_shutdown_forces_termination_only_after_grace_and_leaves_no_orphan",
+          "status": "PASS",
+          "time": 0.651
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_shutdown_cancels_active_jobs_first",
+          "status": "PASS",
+          "time": 0.468
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b0-res0-not_installed]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b1-res1-dependencies_missing]",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b2-res2-weights_missing]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b3-res3-hardware_unavailable]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b4-res4-insufficient_resources]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b5-res5-insufficient_resources]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b6-res6-not_validated]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b7-res7-ready]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b8-None-ready]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_eligibility_statuses[b9-res9-ready]",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_flux_not_selectable_when_everything_present_but_unvalidated",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_resources_arriving_later_change_eligibility",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_flux_checks_report_stages_without_loading_and_registry_exposes_them",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_worker_diagnostics::test_worker_level_gate_still_rejects_unvalidated_flux_by_name",
+          "status": "PASS",
+          "time": 0.005
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_duplicate_while_running_is_rejected_and_original_survives",
+          "status": "PASS",
+          "time": 0.834
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_duplicate_while_pending_does_not_disturb_queue",
+          "status": "PASS",
+          "time": 0.362
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_numeric_and_string_ids_normalize_to_the_same_job",
+          "status": "PASS",
+          "time": 0.812
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_id_is_reusable_after_normal_completion",
+          "status": "PASS",
+          "time": 0.374
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_id_is_reusable_after_cancellation",
+          "status": "PASS",
+          "time": 0.959
+        },
+        {
+          "id": "tests.test_worker_duplicate_job::test_stale_cancel_does_not_cancel_a_later_job",
+          "status": "PASS",
+          "time": 0.397
+        }
+      ],
+      "duration": 162.21
+    },
+    {
+      "id": "desktop_all",
+      "component": "desktop",
+      "kind": "pytest",
+      "status": "PASS",
+      "reason": "",
+      "tests": [
+        {
+          "id": "tests.test_bridge::test_startup_error_is_shown_without_controller",
+          "status": "PASS",
+          "time": 0.017
+        },
+        {
+          "id": "tests.test_bridge::test_capabilities_flow_into_snapshot_and_selectable_list",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_resource_diagnostics_keep_unknown_as_null",
+          "status": "PASS",
+          "time": 0.0
+        },
+        {
+          "id": "tests.test_bridge::test_generation_request_is_sent_to_worker_with_params",
+          "status": "PASS",
+          "time": 0.0
+        },
+        {
+          "id": "tests.test_bridge::test_invalid_seed_and_dimensions_are_reported_not_sent",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_unselectable_backend_cannot_be_submitted",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_job_lifecycle_events_update_snapshot",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_progress_is_none_when_worker_gives_no_steps",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_cancel_reaches_worker_and_is_idempotent",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_cancelled_error_maps_to_cancelled_state",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_worker_error_is_surfaced_with_code",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_dead_worker_marks_active_job_failed_and_blocks_submission",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_shutdown_cancels_active_job_closes_transport_and_is_idempotent",
+          "status": "PASS",
+          "time": 1.006
+        },
+        {
+          "id": "tests.test_bridge::test_generate_reports_error_instead_of_raising_when_pipe_closes",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_cancel_reports_notice_instead_of_raising_when_pipe_closes",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_bridge::test_flux2_cannot_be_submitted_through_the_bridge",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_bridge::test_request_shutdown_returns_immediately_and_quits_when_worker_gone",
+          "status": "PASS",
+          "time": 0.176
+        },
+        {
+          "id": "tests.test_bridge::test_stuck_worker_gets_force_terminated_after_grace_and_ui_sees_progress",
+          "status": "PASS",
+          "time": 0.336
+        },
+        {
+          "id": "tests.test_bridge::test_worker_failure_is_exposed_in_snapshot_with_exit_code_and_stderr",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_bridge::test_snapshot_carries_backend_eligibility_status",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_canvas::test_probe_image_info",
+          "status": "PASS",
+          "time": 0.227
+        },
+        {
+          "id": "tests.test_canvas::test_probe_rejects_missing_and_corrupt",
+          "status": "PASS",
+          "time": 0.234
+        },
+        {
+          "id": "tests.test_canvas::test_transform_roundtrip_and_fit",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_canvas::test_zoom_at_keeps_point_fixed_and_pan_moves_mapping",
+          "status": "PASS",
+          "time": 0.0
+        },
+        {
+          "id": "tests.test_canvas::test_mask_stays_aligned_across_zoom_and_pan",
+          "status": "PASS",
+          "time": 0.004
+        },
+        {
+          "id": "tests.test_canvas::test_brush_paints_disc_in_image_pixels",
+          "status": "PASS",
+          "time": 0.18
+        },
+        {
+          "id": "tests.test_canvas::test_stroke_is_continuous_and_clipped_at_edges",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_canvas::test_eraser_removes_only_touched_pixels",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_canvas::test_undo_redo_and_redo_cleared_by_new_stroke",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_canvas::test_noop_stroke_leaves_no_undo_entry_and_clear_is_undoable",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_canvas::test_mask_serialization_roundtrip",
+          "status": "PASS",
+          "time": 0.02
+        },
+        {
+          "id": "tests.test_canvas::test_mask_dimension_validation",
+          "status": "PASS",
+          "time": 0.016
+        },
+        {
+          "id": "tests.test_canvas::test_export_formats_and_guards",
+          "status": "PASS",
+          "time": 0.028
+        },
+        {
+          "id": "tests.test_editor::test_open_image_copies_into_workspace_and_reports_info",
+          "status": "PASS",
+          "time": 0.021
+        },
+        {
+          "id": "tests.test_editor::test_open_errors_are_reported_not_raised",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_editor::test_painting_uses_view_transform_and_provider_serves_overlay",
+          "status": "PASS",
+          "time": 0.015
+        },
+        {
+          "id": "tests.test_editor::test_submission_validation",
+          "status": "PASS",
+          "time": 0.013
+        },
+        {
+          "id": "tests.test_editor::test_controller_rejects_mismatched_mask_and_escaping_paths",
+          "status": "PASS",
+          "time": 0.02
+        },
+        {
+          "id": "tests.test_editor::test_cancellation_flow_with_fake_transport",
+          "status": "PASS",
+          "time": 0.029
+        },
+        {
+          "id": "tests.test_editor::test_real_worker_inpaint_preserves_pixels_outside_mask_and_exports",
+          "status": "PASS",
+          "time": 2.859
+        },
+        {
+          "id": "tests.test_editor::test_export_without_result_is_an_error",
+          "status": "PASS",
+          "time": 0.007
+        },
+        {
+          "id": "tests.test_editor::test_ai_edit_submits_prompt_and_seed_to_flux_without_mask",
+          "status": "PASS",
+          "time": 0.011
+        },
+        {
+          "id": "tests.test_editor::test_ai_edit_refused_with_reason_while_flux_unvalidated",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_editor::test_ai_edit_needs_prompt_and_is_listed_as_unvalidated",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_editor_contract::test_editor_and_controller_edit_ops_are_the_contract_edit_ops",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_editor_contract::test_editor_sends_mask_only_for_ops_whose_worker_schema_needs_one",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_editor_contract::test_worker_schema_and_path_params_are_the_generated_contract",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_editor_contract::test_editor_refuses_image_edit_without_a_selectable_backend",
+          "status": "PASS",
+          "time": 0.017
+        },
+        {
+          "id": "tests.test_editor_contract::test_worker_image_edit_refuses_masks_and_accepts_bounded_references",
+          "status": "PASS",
+          "time": 0.022
+        },
+        {
+          "id": "tests.test_qml_load::test_main_window_loads_without_qml_errors",
+          "status": "PASS",
+          "time": 1.069
+        },
+        {
+          "id": "tests.test_qml_load::test_snapshot_property_is_readable_from_qml",
+          "status": "PASS",
+          "time": 0.064
+        },
+        {
+          "id": "tests.test_qml_load::test_snapshot_change_emits_notify",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_qml_load::test_closing_window_starts_shutdown_instead_of_closing",
+          "status": "PASS",
+          "time": 0.078
+        },
+        {
+          "id": "tests.test_qml_load::test_worker_failure_banner_and_backend_status_render_without_warnings",
+          "status": "PASS",
+          "time": 0.049
+        },
+        {
+          "id": "tests.test_real_worker::test_real_worker_capabilities_diagnostics_generate_and_shutdown",
+          "status": "PASS",
+          "time": 2.464
+        }
+      ],
+      "duration": 12.68
+    },
+    {
+      "id": "contract",
+      "component": "contract",
+      "kind": "pytest",
+      "status": "PASS",
+      "reason": "",
+      "tests": [
+        {
+          "id": "tests.test_contract_consistency::test_generated_files_match_canonical_spec",
+          "status": "PASS",
+          "time": 0.003
+        },
+        {
+          "id": "tests.test_contract_consistency::test_worker_schema_is_derived_from_spec",
+          "status": "PASS",
+          "time": 0.0
+        },
+        {
+          "id": "tests.test_contract_consistency::test_worker_path_params_match_spec",
+          "status": "PASS",
+          "time": 0.0
+        },
+        {
+          "id": "tests.test_contract_consistency::test_engine_ops_equal_canonical_spec",
+          "status": "PASS",
+          "time": 0.124
+        },
+        {
+          "id": "tests.test_contract_consistency::test_engine_required_params_are_enforced_by_worker",
+          "status": "PASS",
+          "time": 0.001
+        },
+        {
+          "id": "tests.test_contract_consistency::test_path_params_in_engine_match_worker_sandbox",
+          "status": "PASS",
+          "time": 0.004
+        }
+      ],
+      "duration": 1.17
+    },
+    {
+      "id": "root_integration",
+      "component": "root",
+      "kind": "pytest",
+      "status": "PASS",
+      "reason": "",
+      "tests": [
+        {
+          "id": "tests.test_packaging::test_dependency_separation_in_metadata",
+          "status": "PASS",
+          "time": 0.002
+        },
+        {
+          "id": "tests.test_packaging::test_installed_packages_import_from_target_and_carry_data",
+          "status": "PASS",
+          "time": 14.899
+        },
+        {
+          "id": "tests.test_packaging::test_installed_worker_launches_via_transport_from_unrelated_cwd",
+          "status": "PASS",
+          "time": 2.59
+        },
+        {
+          "id": "tests.test_e2e_engine::test_generate_via_engine",
+          "status": "PASS",
+          "time": 0.469
+        },
+        {
+          "id": "tests.test_e2e_engine::test_generate_without_opt_in_is_backend_unavailable",
+          "status": "PASS",
+          "time": 0.392
+        },
+        {
+          "id": "tests.test_e2e_engine::test_inpaint_pixel_lock_via_engine",
+          "status": "PASS",
+          "time": 0.526
+        },
+        {
+          "id": "tests.test_e2e_engine::test_engine_rejects_before_spawning_worker",
+          "status": "PASS",
+          "time": 0.076
+        },
+        {
+          "id": "tests.test_e2e_engine::test_engine_bad_json_and_missing_file",
+          "status": "PASS",
+          "time": 0.07
+        },
+        {
+          "id": "tests.test_e2e_engine::test_capabilities_and_ops",
+          "status": "PASS",
+          "time": 2.449
+        },
+        {
+          "id": "tests.test_e2e_engine::test_numeric_job_id_runs_without_cancel_file",
+          "status": "PASS",
+          "time": 0.525
+        },
+        {
+          "id": "tests.test_e2e_engine::test_stale_cancel_file_does_not_cancel_new_run",
+          "status": "PASS",
+          "time": 0.511
+        },
+        {
+          "id": "tests.test_e2e_engine::test_cancel_targets_job_id_with_quotes_and_backslashes",
+          "status": "PASS",
+          "time": 0.656
+        },
+        {
+          "id": "tests.test_e2e_engine::test_cancel_file_forwards_cancel_to_worker",
+          "status": "PASS",
+          "time": 0.656
+        },
+        {
+          "id": "tests.test_vertical_slice_e2e::test_generate_then_pixel_locked_inpaint",
+          "status": "PASS",
+          "time": 0.893
+        },
+        {
+          "id": "tests.test_vertical_slice_e2e::test_generate_rejects_bad_dimensions_with_actionable_error",
+          "status": "PASS",
+          "time": 0.373
+        },
+        {
+          "id": "tests.test_vertical_slice_e2e::test_inpaint_rejects_mask_size_mismatch",
+          "status": "PASS",
+          "time": 0.367
+        },
+        {
+          "id": "tests.test_vertical_slice_e2e::test_inpaint_rejects_non_image_input",
+          "status": "PASS",
+          "time": 0.413
+        },
+        {
+          "id": "tests.test_vertical_slice_e2e::test_inpaint_rejects_path_traversal_in_engine",
+          "status": "PASS",
+          "time": 0.037
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_fresh_binaries_run_without_rebuild",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_stale_binary_is_rebuilt_before_unit_tests_run",
+          "status": "PASS",
+          "time": 0.019
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_stale_binary_never_passes_when_rebuild_is_ineffective",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_rebuild_failure_is_fail_with_compiler_diagnostics",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_missing_compiler_with_stale_binary_is_not_available",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_missing_binaries_with_compiler_trigger_rebuild",
+          "status": "PASS",
+          "time": 0.012
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_missing_binaries_and_missing_compiler_is_not_available",
+          "status": "PASS",
+          "time": 0.009
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_fresh_binary_with_missing_compiler_still_runs",
+          "status": "PASS",
+          "time": 0.008
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_failing_unit_tests_on_fresh_binary_are_fail",
+          "status": "PASS",
+          "time": 0.006
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_missing_build_dir_is_created_before_compiling",
+          "status": "PASS",
+          "time": 0.01
+        },
+        {
+          "id": "tests.test_verify_tellpaint::test_pass_always_reports_a_fresh_or_rebuilt_binary",
+          "status": "PASS",
+          "time": 0.053
+        }
+      ],
+      "duration": 27.18
+    }
+  ],
+  "counts": {
+    "PASS": 7,
+    "FAIL": 0,
+    "NOT AVAILABLE": 0
+  },
+  "comparison": {
+    "baseline": {
+      "file": "last_green_baseline.json",
+      "compatible": true,
+      "reason": ""
+    },
+    "previous": {
+      "file": "previous_report.json",
+      "compatible": true,
+      "reason": ""
+    },
+    "new": [],
+    "fixed": [],
+    "still_failing": [],
+    "not_run": []
+  }
+}
